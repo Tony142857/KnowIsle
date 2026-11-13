@@ -12,7 +12,7 @@
 
 **v1.4 全量复核与纠错**（2026-10-26，feature 分支）：项目文档修订至 v3.11.1，接口归并尾斜杠后明确为 87 个操作 / 75 个资源路径；严格区分已实现能力与后续演进。修复首次建档唯一约束并发冲突、信用裁决行锁、QA 自问自答与新评论即时采纳资格、免费下载奖励异常误吞、每日榜单空键残留，以及停用公共课程在资源列表/详情/预览/下载/评分/克隆/投票/收藏/举报/搜索/动态流/原文溯源中的越权可见问题；移除未使用的 Python Markdown 依赖。常规 pytest 658 passed + 2 skipped（覆盖率 87%），真实 PostgreSQL 并发集成 1/1，Node 前端契约 13/13，离线 RAG 八项发布门槛全通过；`mixed` 双来源受课程 scope 限制，按实际能力记录而不伪造演示承诺。
 
-**v1.4 发版前二次复核**（2026-10-26，feature 分支）：项目文档修订至 v3.11.2；按文档、代码、迁移、配置、测试与容器现状二次核对，并清理全部历史 E2E 测试账号与测试数据，当前数据库仅保留管理员 + 4 个 seed 演示账号（共 5 个）。修复：终审派生 public 副本的 embedding 未回查挂载章节标题（结构路径丢失）、课程贡献榜付费下载支出与每日 SQL 对账口径不一致、帖子详情 SSR 引用快照未绑定当前帖子（相同 AI 正文可能歧义）、协审改派/超时扫描在已有部分意见但无新协审员时任务可能永久停在协审阶段、终审阶段冲突误返回 404、举报处理缺少行锁、首次登录 need_profile 将选填年级/专业误列为必填、上传者下载自己的付费资源仍被扣分。最终验收：Ruff 全绿；pytest **660 passed + 2 skipped**（覆盖率 87%），真实 PostgreSQL 并发集成 1/1，Node 前端契约 13/13，离线 RAG 八项 gate 全 true；浏览器门槛 **3/3**（本地 OpenAI 兼容 mock 验证 UI/SSE/引用链路；`.env` 中真实 DeepSeek Key 本次返回 401，需 Owner 更新后复跑真实模型验收）；容器 7 服务运行，postgres/redis/seaweedfs 容器级健康检查通过，app `/healthz` 正常，迁移 head 仍 `c7e91a4f2b63`。桌面客户端已在 Docker+Wine 内构建 one-folder exe 并完成 `--check`，产物见 `client/dist/知屿/`。
+**v1.4 发版前二次复核**（2026-10-26，feature 分支）：项目文档修订至 v3.11.2；按文档、代码、迁移、配置、测试与容器现状二次核对，并彻底清理全部演示/测试数据与账号，当前数据库仅保留管理员 1 个账号（`scripts/seed_demo.py` 可按需重建演示数据）。修复：终审派生 public 副本的 embedding 未回查挂载章节标题（结构路径丢失）、课程贡献榜付费下载支出与每日 SQL 对账口径不一致、帖子详情 SSR 引用快照未绑定当前帖子（相同 AI 正文可能歧义）、协审改派/超时扫描在已有部分意见但无新协审员时任务可能永久停在协审阶段、终审阶段冲突误返回 404、举报处理缺少行锁、首次登录 need_profile 将选填年级/专业误列为必填、上传者下载自己的付费资源仍被扣分。最终验收：Ruff 全绿；pytest **660 passed + 2 skipped**（覆盖率 87%），真实 PostgreSQL 并发集成 1/1，Node 前端契约 13/13，离线 RAG 八项 gate 全 true；浏览器门槛 **3/3**（本地 OpenAI 兼容 mock 验证 UI/SSE/引用链路；`.env` 中真实 DeepSeek Key 本次返回 401，需 Owner 更新后复跑真实模型验收）；容器 7 服务运行，postgres/redis/seaweedfs 容器级健康检查通过，app `/healthz` 正常，迁移 head 仍 `c7e91a4f2b63`。桌面客户端已在 Docker+Wine 内构建 one-folder exe 并完成 `--check`，产物见 `client/dist/知屿/`。
 
 **v1.3 交互可用性与评测驱动 RAG 优化**（2026-10-25，feature 分支）：**全站交互可达性**（统一 idle/loading/success/empty/error 与 `aria-busy`/`role=alert`、可关闭 toast、跳正文与 `aria-current`；登录/发码原生 form + 安全站内 `next` 回跳；课程资源搜索分页与 URL 可恢复 Tab/章节、付费下载余额确认、原文返回/块内搜索；个人库拖拽上传 + 真实进度 + 轮询恢复 + 失败重传 + 投稿阶段/驳回理由；问答 SSE 停止/重试/保留问题/额度范围、复习防旧响应与证据跳转；发帖 Markdown 预览/计数/课程预选/`ZY.drafts` 本地草稿与离开保护、QA 改采/自响应禁采纳、资源/帖子/评论举报入口、通知锚点；个人中心中文原因与加载更多；协审 409 退避/裁决确认/改派保留、终审懒加载与管理 Tab URL 化）· **后端配套**（Office 投稿阶段预览 + 幂等重试、终审/直审副作用可恢复、审核/社交行锁与唯一冲突幂等、`documents.parse_error` 安全文案、个人库审核上下文、经验帖背景服务端校验、AI 首答/摘要重试、检索 trace）· **评测驱动 RAG**（72 条黄金集 3 课程/4 格式/三 scope/tune-frozen；`章节 > 小节 > 正文` 进入 embedding/Prompt、`TARGET_MIN` 生效、长文二级切分与硬上限；粗召回全局补充与可解释 fallback、单路降级；unigram/bigram 对照 + RRF 网格；低词面覆盖语义证据更高相似度门槛、无答案拒答、AI 首答证据快照、复习本章约束与习题校验；`retrieval_metrics` 观测与 Bad Case 分类）· 迁移⑨（解析错误/AI 证据/检索指标，正反向验证）· 容器内 Ruff 全绿 + pytest **630 passed**（覆盖率 86%）+ Node 前端契约 12 项；真实 PG 并发集成与 Chroma 全量重建（23 文档/82 chunks/58+24 向量）通过；离线评测 frozen Recall@5 0.8125、nDCG@5 0.811（基线 0.542/0.496），不可回答拒答率 1.0、权限泄漏 0；镜像 knowisle-app:1.3.0；git tag v1.3
 **v1.2 前端视觉精致化**（2026-10-11，feature 分支，纯模板/静态资源层、不动后端）：**设计体系 v3**（设计令牌 v3——text-title/text-card-title 字级阶梯 + gap-section 间距令牌；main.css 新增 .card-tinted 渐变重点卡 / .card-accent-left 精华边条 / .btn 按下压缩 / .btn-loading 内置 spinner / .d-80·150·300 延迟工具类）· **图标与插画体系**（`_icons.html` 图标字典宏 64 枚集中管理，▲▼★☆✓ Unicode 图标全站清零、投票/收藏/评分改 SVG pill；`_illustrations.html` 四个岛屿系空状态插画；`_page_header.html` 页头宏替换全站 9 处复制粘贴页头）· **全站 24 模板逐页精雕**（专业/课程卡图标徽标化、个人中心成长看板渐变头卡、帖子卡元信息图标化、评论树降噪、管理后台中文表头去 uppercase + 指标卡品牌色分层 + 窄屏卡片降级、搜索结果卡类型图标、个人库文件类型图标、登录页移动端品牌头条）· **微交互**（列表 stagger 入场、toast 进度条 + 滑出退场、confirmModal danger 变体）· **一致性清账**（emerald-/amber- 硬编码清零、内联 style 属性清零、评分星星 aria 语义修正、标签云频次 aria-label）· 容器内 ruff + pytest 538 例全绿，镜像 knowisle-app:1.2.0，git tag v1.2
@@ -149,9 +149,17 @@ tests/          pytest（纯函数 / API 契约 / 模板与内存替身 / 黄金
 - Embedding 模型 bge-small-zh-v1.5 在镜像构建时预下载（经 hf-mirror），运行时 `HF_HUB_OFFLINE=1` 离线加载
 - 数据库迁移：`alembic revision --autogenerate -m "..."`，迁移随 app 容器启动自动执行
 
-## 演示账号
+## 演示数据（可选）
 
-全部账号使用「学号 + 绑定邮箱 + 邮箱验证码」登录，没有密码；仅本地开发/演示可显式开启 `EMAIL_CODE_ECHO=true` 查看验证码。当前库仅保留管理员 `20230001`、学生 `20260001`、协审员 `20260101` / `20260102`、共建者 `20260201` 共 5 个账号；历史 E2E 测试账号已清理。完整清单见 [docs/演示剧本与检查清单.md](docs/演示剧本与检查清单.md#当前演示账号清单2026-10-26-清理后共-5-个)。
+当前数据库**只有管理员** `20230001`（邮箱 `admin@stu.example.edu.cn`），没有演示账号、专业、课程、帖子或资料。
+
+需要按演示剧本走查时，再执行：
+
+```bash
+docker compose -f deploy/docker-compose.yml exec app python scripts/seed_demo.py
+```
+
+该命令会创建 4 个 seed 演示账号（学生 `20260001`、协审员 `20260101`/`20260102`、共建者 `20260201`）、3 门公共课程与 9 篇演示帖；不需要演示时保持当前空库即可。完整账号与流程见 [docs/演示剧本与检查清单.md](docs/演示剧本与检查清单.md)（该文档是可选演示手册，不代表当前库已灌入）。
 
 ## 许可
 
