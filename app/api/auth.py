@@ -177,7 +177,7 @@ async def verify_email_code(
 
     # 首次登录：需补全学籍资料后建档（社区内仅展示昵称，§3.1 隐私要求）
     if not (payload.real_name and payload.nickname):
-        return {"need_profile": True, "required": ["real_name", "nickname", "grade", "major_id"]}
+        return {"need_profile": True, "required": ["real_name", "nickname"]}
 
     if payload.major_id is not None and await db.get(Major, payload.major_id) is None:
         raise HTTPException(status_code=422, detail="专业不存在")

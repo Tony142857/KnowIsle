@@ -838,6 +838,12 @@ def test_download_resource_not_approved_and_paid(monkeypatch):
         resp = client.get("/api/resources/21/download")
         assert resp.status_code == 422 and "贡献分不足" in resp.json()["detail"]
     assert grants.calls == []
+    # 上传者下载自己的付费资源：不扣分、不分成（与前端隐藏费用一致）
+    grants.calls.clear()
+    with http_client(FakeSession(gets=gets), make_user(9, score=100)) as client:
+        resp = client.get("/api/resources/21/download")
+    assert resp.status_code == 200 and resp.content == b"data"
+    assert grants.calls == []
 
 
 def test_download_resource_free_reward_and_redis_failure(monkeypatch):
@@ -1210,8 +1216,8 @@ def test_final_review_verdict_flows(monkeypatch):
     with http_client(FakeSession(), ADMIN) as client:
         resp = client.post("/api/admin/review/final", json={"task_id": 41, "verdict": "approve"})
         assert resp.status_code == 404
-    # 驳回必须填写理由；其他领域错误统一 404
-    for error, status in (("comment_required", 422), ("task_done", 404)):
+    # 驳回必须填写理由；阶段已推进 422；其他领域错误统一 404
+    for error, status in (("comment_required", 422), ("stage", 422), ("task_done", 404)):
         async def _raise(*_a, _e=error):
             raise ValueError(_e)
         monkeypatch.setattr(admin_api, "final_verdict", _raise)
@@ -1321,6 +1327,21 @@ def test_reassign_auto_merge_and_escalate(monkeypatch):
         resp = client.post("/api/admin/review/reassign", json={"task_id": 41})
     assert resp.json() == {"task_id": 41, "assignee_ids": [], "escalated": True}
     assert task.stage == "final"
+    notifications = [o for o in session.added if isinstance(o, Notification)]
+    assert notifications[0].type == "review_escalate" and notifications[0].user_id == 50
+
+
+    # 无可用新协审员但有已提交意见者：保留意见者并直送终审，避免任务卡死
+    task, gets = _reassign_gets()
+    monkeypatch.setattr(admin_api, "assign_reviewers", async_value([]))
+    session = FakeSession(gets=gets, results=[
+        FakeResult(rows=[3]),           # 3 已提交意见
+        FakeResult(rows=[admin2]),      # 在职管理员
+    ])
+    with http_client(session, ADMIN) as client:
+        resp = client.post("/api/admin/review/reassign", json={"task_id": 41})
+    assert resp.json() == {"task_id": 41, "assignee_ids": [3], "escalated": True}
+    assert task.stage == "final" and task.assignee_ids == [3]
     notifications = [o for o in session.added if isinstance(o, Notification)]
     assert notifications[0].type == "review_escalate" and notifications[0].user_id == 50
 

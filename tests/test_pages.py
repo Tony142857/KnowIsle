@@ -480,7 +480,13 @@ def test_post_detail_qa_done_with_citations(monkeypatch):
     monkeypatch.setattr(pages, "get_redis", lambda: FakeRedis())
     citations = [{"chunk_id": "pub_d1_00001", "document_id": 3, "chapter": "第 1 章",
                   "section": "1.1", "page_num": 3, "uploader": "用户9"}]
-    monkeypatch.setattr(pages, "build_ai_citations", async_value(citations))
+    citation_calls = []
+
+    async def _citations(session, answer, post=None):
+        citation_calls.append(post)
+        return citations
+
+    monkeypatch.setattr(pages, "build_ai_citations", _citations)
     post = make_post(7, board="qa", ai_first_answer="根据 [pub_d1_00001] 可知")
     session = FakeSession(
         gets={(Post, 7): post, (User, 1): make_user(1), (Course, 5): make_course()},
@@ -494,6 +500,7 @@ def test_post_detail_qa_done_with_citations(monkeypatch):
     with http_client(session, USER) as client:
         resp = client.get("/posts/7")
     assert resp.status_code == 200
+    assert citation_calls == [post]  # 页面渲染同样传入明确帖子，避免相同正文引用歧义
     assert "AI 助教首答" in resp.text
     assert "/documents/3/source#pub_d1_00001" in resp.text  # 引用切片渲染溯源链接
 

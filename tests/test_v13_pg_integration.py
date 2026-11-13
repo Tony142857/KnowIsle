@@ -216,7 +216,7 @@ async def test_real_pg_row_locks_and_unique_fallbacks(monkeypatch):
     )
     assert sum(isinstance(result, dict) for result in final_results) == 1
     assert sum(
-        isinstance(result, HTTPException) and result.status_code == 404
+        isinstance(result, HTTPException) and result.status_code == 422
         for result in final_results
     ) == 1
 

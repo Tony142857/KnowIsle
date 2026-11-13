@@ -1041,7 +1041,8 @@ async def post_detail(
             post.board, post.ai_first_answer, redis_state
         )
         if post.ai_first_answer:
-            ai_citations = await build_ai_citations(db, post.ai_first_answer)
+            # 传入 post 明确证据快照归属，避免不同帖子出现相同 AI 正文时无法判定引用来源
+            ai_citations = await build_ai_citations(db, post.ai_first_answer, post)
             ai_segments = _ai_segments(post.ai_first_answer, ai_citations)
 
     # 经验帖 AI 摘要状态（v0.7）：done 渲染摘要 / pending 轮询 / failed 友好提示

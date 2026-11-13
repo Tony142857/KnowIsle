@@ -21,6 +21,7 @@ from app.core.retrieval.fine import invalidate_bm25
 from app.identity.growth import SCORE_UPLOAD_APPROVED, grant_score
 from app.moderation.assign import assign_reviewers
 from app.storage.models import (
+    Chapter,
     Chunk,
     Course,
     Document,
@@ -283,11 +284,19 @@ async def _approve(session: AsyncSession, task: ReviewTask) -> int:
             select(Chunk).where(Chunk.document_id == src_doc.id).order_by(Chunk.id)
         )
     ).scalars().all()
+    # 派生副本的 embedding 输入同样应包含「章节 > 小节 > 正文」结构路径。
+    # chunks 表不存章节标题，须按挂载章节回查；无挂载章节时仅保留小节。
+    chapter = (
+        await session.get(Chapter, resource.chapter_id)
+        if resource.chapter_id is not None
+        else None
+    )
+    chapter_title = chapter.title if chapter is not None else None
     derived = [
         {
             "chunk_id": make_public_chunk_id(new_doc.id, seq),
             "chapter_id": resource.chapter_id,
-            "chapter_title": getattr(src, "_rag_chapter_title", None),
+            "chapter_title": chapter_title,
             "page_num": src.page_num,
             "section": src.section,
             "content": src.content,

@@ -31,6 +31,8 @@ exe = EXE(
     upx=False,
     console=False,  # --windowed：无控制台窗口
     icon=str(CLIENT_DIR / "assets" / "icon.ico") if (CLIENT_DIR / "assets" / "icon.ico").exists() else None,
+    version=str(CLIENT_DIR / "version_info.txt"),
+    contents_directory=".",  # 旧式 onedir 布局：settings.json 与 exe 同级，便于打包后编辑
 )
 coll = COLLECT(
     exe,

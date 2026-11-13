@@ -236,6 +236,10 @@ async def final_review(
     except ValueError as exc:
         if str(exc) == "comment_required":
             raise HTTPException(status_code=422, detail="驳回必须填写理由") from exc
+        if str(exc) == "stage":
+            raise HTTPException(
+                status_code=422, detail="任务阶段已变化，请刷新后重试"
+            ) from exc
         raise HTTPException(status_code=404, detail="Not Found") from exc
     await _audit(db, admin.id, "final_verdict",
                  {"task_id": task.id, "resource_id": task.resource_id,
@@ -266,8 +270,9 @@ async def reassign_reviewers(
 ):
     """管理员改派协审员（v0.5）：指定协审员，或缺省时自动补足到 2 人。
 
-    已提交协审意见者保留；改派后协审计时重置。无可用协审员且无已提交意见时，
-    按既定兜底策略直送终审（与超时扫描一致）。
+    已提交协审意见者保留；改派后协审计时重置。无可用新协审员时，
+    无论是否已有部分意见，都直送管理员终审兜底（保留已提交意见者），
+    避免只剩 1 名已投票协审员时任务永久停留在协审阶段。
     """
     task = await db.get(
         ReviewTask, payload.task_id, with_for_update=True, populate_existing=True
@@ -319,10 +324,13 @@ async def reassign_reviewers(
             else []
         )
     escalated = False
-    if not new_ids and not keep:
-        # 兜底：无可用协审员，直送管理员终审并通知全体在职管理员
+    if not new_ids:
+        # 无可用新协审员：无论是否已有部分意见，都直送管理员终审兜底，
+        # 避免只剩 1 名已投票协审员时任务永久停留在 co_review（v1.4 复核修正）。
         task.stage = "final"
         escalated = True
+        new_assignee_ids = keep
+        task.assignee_ids = keep
         admins = (
             await db.execute(
                 select(User).where(User.role == "admin", User.status == "active")
@@ -334,11 +342,13 @@ async def reassign_reviewers(
                     user_id=a.id,
                     type="review_escalate",
                     title=f"协审无人可指派，直送终审：{resource.title}",
-                    body="管理员改派时无可重新指派的协审员，请管理员终审",
+                    body=(
+                        "管理员改派时无新的协审员可指派，请管理员终审"
+                        + ("（保留已提交意见者）" if keep else "")
+                    ),
                     link="/admin/review",
                 )
             )
-        new_assignee_ids: list[int] = []
     else:
         new_assignee_ids = merge_assignees(old_ids, voted_ids, new_ids)
         task.assignee_ids = new_assignee_ids
@@ -388,6 +398,10 @@ async def direct_review(
     except ValueError as exc:
         if str(exc) == "comment_required":
             raise HTTPException(status_code=422, detail="驳回必须填写理由") from exc
+        if str(exc) == "stage":
+            raise HTTPException(
+                status_code=422, detail="任务阶段已变化，请刷新后重试"
+            ) from exc
         if str(exc) == "precheck":
             raise HTTPException(status_code=422, detail="预检未完成，无法直审") from exc
         if str(exc) == "done":
@@ -966,7 +980,9 @@ async def handle_report(
     resolve/dismiss 通知举报人（report_result，含处理结论与备注）；全程审计。
     举报不自动扣分——扣分走既有信用裁决端点（POST /admin/users/{id}/credit）。
     """
-    report = await db.get(Report, report_id)
+    report = await db.get(
+        Report, report_id, with_for_update=True, populate_existing=True
+    )
     if report is None:
         raise HTTPException(status_code=404, detail="Not Found")
     if report.status in ("resolved", "dismissed"):

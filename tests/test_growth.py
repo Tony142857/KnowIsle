@@ -143,6 +143,9 @@ async def test_grant_score_updates_realtime_boards(monkeypatch):
     assert redis.zsets["rank:course:2"] == {"7": 20}  # 课程榜按增量累加
     await grant_score(session, 7, 8, "download_share", "resource", 12, course_id=2)
     assert redis.zsets["rank:course:2"] == {"7": 28}
+    # 付费下载支出也计入课程榜净值，使实时榜与 settle_scores 的 SQL 现算同口径
+    await grant_score(session, 7, -10, "download_cost", "resource", 11, course_id=2)
+    assert redis.zsets["rank:course:2"] == {"7": 18}
 
 
 async def test_grant_score_skips_boards_without_scope(monkeypatch):

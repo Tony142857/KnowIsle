@@ -1,16 +1,18 @@
 # 知屿 KnowIsle · 智能课程知识社区
 
 > 以学生社区为驱动、以结构化 RAG-AI 为学习引擎的大学课程知识平台。
-> 详细设计见《知屿-智能课程知识社区-项目文档.md》（v3.11.1）。
+> 详细设计见《知屿-智能课程知识社区-项目文档.md》（v3.11.2）。
 > 进度跟踪见 [docs/开发进度与目标.md](docs/开发进度与目标.md)（每迭代更新）。
 
 技术栈：FastAPI + Jinja2/Alpine.js/HTMX/Tailwind · PostgreSQL 16 · Redis 7 · SeaweedFS（S3） · Chroma · ARQ · Docker Compose
 
 ## 当前状态
 
-**v1.4 现代知识平台前端全面升级**（2026-10-26，feature 分支，前端与质量门槛为主，业务 API 与 RAG 算法零变更）：**语义设计令牌 v4**（surface/text/border/status 与 CSS 变量统一映射，全站 slate/red 等色板工具类清零，正文/辅助文字/焦点达到 WCAG AA，翡翠绿 favicon）· **全站页面骨架**（19 个页面统一内容宽度/Tab/筛选/空错态；16 个内容页接入共享页头，首页/登录/404 使用专用页头）· **组件体系与去重**（`_components.html` 8 个宏 + `render.js` 模板克隆渲染，课程卡/章节节点/评论节点/个人库课程卡消灭 JS 字符串 DOM，管理后台改为同一份响应式数据结构）· **内容优先排版**（display/title/card-title/body/caption/num/code 字级，46rem 阅读宽度、数字表格对齐、代码与长 URL 防溢出）· **Motion One 10.18.0 本地按需动效**（150~250ms，页头/卡片/Tab/弹窗/引用高亮，reduced-motion 全降级）· **按需加载与无障碍**（marked/DOMPurify/highlight 仅 5 个 Markdown 页面加载、ECharts 仅运营看板 Tab 动态加载、44px 目标、360~1440px、200% 缩放、forced-colors、键盘 Tab、axe 无 critical/serious）· **容器化浏览器质量门槛**（Playwright + axe-core 覆盖 19 页面 × 5 视口（匿名/学生/协审/共建/管理员 5 类角色），控制台/外联/CSP/截图）· 修复草稿双实现、聊天异常引用空数组、新课程共享卡片初始化、个人中心未配置 Key 空值、首次问答额度预检唯一键锁，以及 Gunicorn SSE 默认 30 秒超时问题；验收 Ruff 全绿 + pytest **658 passed + 2 skipped**（覆盖率 87%）+ Node 前端契约 13/13 + 浏览器测试 3/3；镜像 knowisle-app:1.4.0；git tag v1.4
+**v1.4 现代知识平台前端全面升级**（2026-10-26，feature 分支，前端与质量门槛为主，未新增/删改 API 路径与请求响应结构）：**语义设计令牌 v4**（surface/text/border/status 与 CSS 变量统一映射，全站 slate/red 等色板工具类清零，正文/辅助文字/焦点达到 WCAG AA，翡翠绿 favicon）· **全站页面骨架**（19 个页面统一内容宽度/Tab/筛选/空错态；16 个内容页接入共享页头，首页/登录/404 使用专用页头）· **组件体系与去重**（`_components.html` 8 个宏 + `render.js` 模板克隆渲染，课程卡/章节节点/评论节点/个人库课程卡消灭 JS 字符串 DOM，管理后台改为同一份响应式数据结构）· **内容优先排版**（display/title/card-title/body/caption/num/code 字级，46rem 阅读宽度、数字表格对齐、代码与长 URL 防溢出）· **Motion One 10.18.0 本地按需动效**（150~250ms，页头/卡片/Tab/弹窗/引用高亮，reduced-motion 全降级）· **按需加载与无障碍**（marked/DOMPurify/highlight 仅 5 个 Markdown 页面加载、ECharts 仅运营看板 Tab 动态加载、44px 目标、360~1440px、200% 缩放、forced-colors、键盘 Tab、axe 无 critical/serious）· **容器化浏览器质量门槛**（Playwright + axe-core 覆盖 19 页面 × 5 视口（匿名/学生/协审/共建/管理员 5 类角色），控制台/外联/CSP/截图）· 修复草稿双实现、聊天异常引用空数组、新课程共享卡片初始化、个人中心未配置 Key 空值、首次问答额度预检唯一键锁，以及 Gunicorn SSE 默认 30 秒超时问题；验收 Ruff 全绿 + pytest **660 passed + 2 skipped**（覆盖率 87%）+ Node 前端契约 13/13 + 浏览器测试 3/3（AI 步骤本地 mock；真实 DeepSeek Key 本次 401）；镜像 knowisle-app:1.4.0；git tag v1.4
 
 **v1.4 全量复核与纠错**（2026-10-26，feature 分支）：项目文档修订至 v3.11.1，接口归并尾斜杠后明确为 87 个操作 / 75 个资源路径；严格区分已实现能力与后续演进。修复首次建档唯一约束并发冲突、信用裁决行锁、QA 自问自答与新评论即时采纳资格、免费下载奖励异常误吞、每日榜单空键残留，以及停用公共课程在资源列表/详情/预览/下载/评分/克隆/投票/收藏/举报/搜索/动态流/原文溯源中的越权可见问题；移除未使用的 Python Markdown 依赖。常规 pytest 658 passed + 2 skipped（覆盖率 87%），真实 PostgreSQL 并发集成 1/1，Node 前端契约 13/13，离线 RAG 八项发布门槛全通过；`mixed` 双来源受课程 scope 限制，按实际能力记录而不伪造演示承诺。
+
+**v1.4 发版前二次复核**（2026-10-26，feature 分支）：项目文档修订至 v3.11.2；按文档、代码、迁移、配置、测试与容器现状二次核对，并清理全部历史 E2E 测试账号与测试数据，当前数据库仅保留管理员 + 4 个 seed 演示账号（共 5 个）。修复：终审派生 public 副本的 embedding 未回查挂载章节标题（结构路径丢失）、课程贡献榜付费下载支出与每日 SQL 对账口径不一致、帖子详情 SSR 引用快照未绑定当前帖子（相同 AI 正文可能歧义）、协审改派/超时扫描在已有部分意见但无新协审员时任务可能永久停在协审阶段、终审阶段冲突误返回 404、举报处理缺少行锁、首次登录 need_profile 将选填年级/专业误列为必填、上传者下载自己的付费资源仍被扣分。最终验收：Ruff 全绿；pytest **660 passed + 2 skipped**（覆盖率 87%），真实 PostgreSQL 并发集成 1/1，Node 前端契约 13/13，离线 RAG 八项 gate 全 true；浏览器门槛 **3/3**（本地 OpenAI 兼容 mock 验证 UI/SSE/引用链路；`.env` 中真实 DeepSeek Key 本次返回 401，需 Owner 更新后复跑真实模型验收）；容器 7 服务运行，postgres/redis/seaweedfs 容器级健康检查通过，app `/healthz` 正常，迁移 head 仍 `c7e91a4f2b63`。桌面客户端已在 Docker+Wine 内构建 one-folder exe 并完成 `--check`，产物见 `client/dist/知屿/`。
 
 **v1.3 交互可用性与评测驱动 RAG 优化**（2026-10-25，feature 分支）：**全站交互可达性**（统一 idle/loading/success/empty/error 与 `aria-busy`/`role=alert`、可关闭 toast、跳正文与 `aria-current`；登录/发码原生 form + 安全站内 `next` 回跳；课程资源搜索分页与 URL 可恢复 Tab/章节、付费下载余额确认、原文返回/块内搜索；个人库拖拽上传 + 真实进度 + 轮询恢复 + 失败重传 + 投稿阶段/驳回理由；问答 SSE 停止/重试/保留问题/额度范围、复习防旧响应与证据跳转；发帖 Markdown 预览/计数/课程预选/`ZY.drafts` 本地草稿与离开保护、QA 改采/自响应禁采纳、资源/帖子/评论举报入口、通知锚点；个人中心中文原因与加载更多；协审 409 退避/裁决确认/改派保留、终审懒加载与管理 Tab URL 化）· **后端配套**（Office 投稿阶段预览 + 幂等重试、终审/直审副作用可恢复、审核/社交行锁与唯一冲突幂等、`documents.parse_error` 安全文案、个人库审核上下文、经验帖背景服务端校验、AI 首答/摘要重试、检索 trace）· **评测驱动 RAG**（72 条黄金集 3 课程/4 格式/三 scope/tune-frozen；`章节 > 小节 > 正文` 进入 embedding/Prompt、`TARGET_MIN` 生效、长文二级切分与硬上限；粗召回全局补充与可解释 fallback、单路降级；unigram/bigram 对照 + RRF 网格；低词面覆盖语义证据更高相似度门槛、无答案拒答、AI 首答证据快照、复习本章约束与习题校验；`retrieval_metrics` 观测与 Bad Case 分类）· 迁移⑨（解析错误/AI 证据/检索指标，正反向验证）· 容器内 Ruff 全绿 + pytest **630 passed**（覆盖率 86%）+ Node 前端契约 12 项；真实 PG 并发集成与 Chroma 全量重建（23 文档/82 chunks/58+24 向量）通过；离线评测 frozen Recall@5 0.8125、nDCG@5 0.811（基线 0.542/0.496），不可回答拒答率 1.0、权限泄漏 0；镜像 knowisle-app:1.3.0；git tag v1.3
 **v1.2 前端视觉精致化**（2026-10-11，feature 分支，纯模板/静态资源层、不动后端）：**设计体系 v3**（设计令牌 v3——text-title/text-card-title 字级阶梯 + gap-section 间距令牌；main.css 新增 .card-tinted 渐变重点卡 / .card-accent-left 精华边条 / .btn 按下压缩 / .btn-loading 内置 spinner / .d-80·150·300 延迟工具类）· **图标与插画体系**（`_icons.html` 图标字典宏 64 枚集中管理，▲▼★☆✓ Unicode 图标全站清零、投票/收藏/评分改 SVG pill；`_illustrations.html` 四个岛屿系空状态插画；`_page_header.html` 页头宏替换全站 9 处复制粘贴页头）· **全站 24 模板逐页精雕**（专业/课程卡图标徽标化、个人中心成长看板渐变头卡、帖子卡元信息图标化、评论树降噪、管理后台中文表头去 uppercase + 指标卡品牌色分层 + 窄屏卡片降级、搜索结果卡类型图标、个人库文件类型图标、登录页移动端品牌头条）· **微交互**（列表 stagger 入场、toast 进度条 + 滑出退场、confirmModal danger 变体）· **一致性清账**（emerald-/amber- 硬编码清零、内联 style 属性清零、评分星星 aria 语义修正、标签云频次 aria-label）· 容器内 ruff + pytest 538 例全绿，镜像 knowisle-app:1.2.0，git tag v1.2
@@ -115,11 +117,19 @@ docker compose -f deploy/docker-compose.yml down          # 停止
 docker compose -f deploy/docker-compose.yml down -v       # 停止并删除数据卷（慎用）
 ```
 
+## 桌面客户端（v1.4，可选）
+
+- 产物：`client/dist/知屿/知屿.exe`（PE32+ x86-64 GUI）与同级 `settings.json`；压缩包 `client/dist/知屿-1.4.0-win64.zip`。
+- 校验：`知屿.exe --check` 输出 `{"version":"1.4.0",...,"pywebview":"ok"}`；`--version` 输出 `知屿 KnowIsle 1.4.0`。
+- SHA-256：exe `06807f96a61d693280b0663197f3adb531387ffd88838deb2fed7c92b27f3436`；zip `23b83b2ae7744baa51773acc887bd85f1d904884603d0cbe515eac4badb3fba4`。
+- 运行：先启动 Docker Compose 服务端，再双击 `知屿.exe`；客户端是联网薄壳，不是自带服务端的单文件程序。
+- 构建/复现：`bash client/build_windows_in_docker.sh`（Docker + Wine + Windows Python，不写宿主机全局环境）；详见 [client/README.md](client/README.md)。
+
 ## 目录结构
 
 ```
 app/            FastAPI 应用（api/ web/ core/ community/ identity/ moderation/ workers/ storage/）
-client/         桌面客户端薄壳（pywebview + NSIS 安装包）
+client/         桌面客户端（pywebview；build_windows_in_docker.sh + version_info.txt + NSIS 脚本；dist/ 为构建产物）
 alembic/        数据库迁移
 deploy/         docker-compose.yml / nginx.conf / backup.sh / seaweedfs-s3.json
 docs/           开发进度与目标.md（进度跟踪，每迭代更新）/ 接口契约.md / 演示剧本与检查清单.md
@@ -139,9 +149,9 @@ tests/          pytest（纯函数 / API 契约 / 模板与内存替身 / 黄金
 - Embedding 模型 bge-small-zh-v1.5 在镜像构建时预下载（经 hf-mirror），运行时 `HF_HUB_OFFLINE=1` 离线加载
 - 数据库迁移：`alembic revision --autogenerate -m "..."`，迁移随 app 容器启动自动执行
 
-## 演示与测试账号
+## 演示账号
 
-全部账号使用「学号 + 绑定邮箱 + 邮箱验证码」登录，没有密码；仅本地开发/演示可显式开启 `EMAIL_CODE_ECHO=true` 查看验证码。常用账号为管理员 `20230001`、学生 `20260001`、协审员 `20260101` / `20260102`、共建者 `20260201`。完整 24 个现有测试账号及邮箱见 [docs/演示剧本与检查清单.md](docs/演示剧本与检查清单.md#测试账号全量清单当前演示库)。
+全部账号使用「学号 + 绑定邮箱 + 邮箱验证码」登录，没有密码；仅本地开发/演示可显式开启 `EMAIL_CODE_ECHO=true` 查看验证码。当前库仅保留管理员 `20230001`、学生 `20260001`、协审员 `20260101` / `20260102`、共建者 `20260201` 共 5 个账号；历史 E2E 测试账号已清理。完整清单见 [docs/演示剧本与检查清单.md](docs/演示剧本与检查清单.md#当前演示账号清单2026-10-26-清理后共-5-个)。
 
 ## 许可
 

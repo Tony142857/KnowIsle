@@ -653,6 +653,29 @@ async def test_timeout_scan_escalates_when_no_reviewer(monkeypatch):
     assert notifications[0].type == "review_escalate" and notifications[0].user_id == 50
 
 
+async def test_timeout_scan_escalates_when_no_new_reviewer_but_voted(monkeypatch):
+    """已有 1 票但找不到新协审员：直送终审，避免任务永久停在 co_review。"""
+    task = make_task(assignee_ids=[3, 4], created_at=datetime(2026, 9, 1, tzinfo=UTC))
+    resource = make_resource()
+    admin = make_user(50, role="admin")
+    session = FakeSession(
+        gets={(Resource, 21): resource},
+        results=[
+            FakeResult(rows=[task]),
+            FakeResult(rows=[3]),      # 协审员 3 已提交意见，4 超时
+            FakeResult(rows=[admin]),  # 在职管理员
+        ],
+    )
+    _patch_timeout(monkeypatch, session, [])  # 无新协审员可指派
+    result = await review_timeout_scan({})
+    assert result == {"rescanned": 1, "reassigned": 0, "escalated": 1}
+    assert task.stage == "final"
+    assert task.assignee_ids == [3]  # 已提交意见者保留
+    notifications = [o for o in session.added if isinstance(o, Notification)]
+    assert len(notifications) == 1
+    assert notifications[0].type == "review_escalate" and notifications[0].user_id == 50
+
+
 async def test_timeout_scan_skips_fully_voted_task(monkeypatch):
     task = make_task(assignee_ids=[3], created_at=datetime(2026, 9, 1, tzinfo=UTC))
     session = FakeSession(

@@ -3,7 +3,7 @@
 壳只负责窗口与加载服务端页面，业务逻辑全在服务端（§6.4 / §15.2.1）。
 `settings.json` 配置服务端地址与窗口尺寸，打包后仍可手工编辑（与 exe 同级）。
 
-## 服务端契约（v1.0，以此为准）
+## 服务端契约（v1.4，以此为准）
 
 | 项 | 值 |
 | --- | --- |
@@ -21,47 +21,76 @@ pip install pywebview
 python client/main.py
 ```
 
-## 一键打包（v1.0，在授权打包机上执行，全程联网）
+## 一键打包（v1.4 实际产物，严格在 Docker 容器内）
 
-### 1. 环境前置（打包机一次性准备）
+v1.4 已使用 **Docker + Wine + Windows Python 3.12 + PyInstaller 6.22.3** 交叉构建 one-folder
+Windows 应用，未在宿主机安装任何全局包。最终产物：
 
-- Python 3.12（与服务端镜像 `python:3.12` 一致；3.10+ 亦可）
-- NSIS 3.x：<https://nsis.sourceforge.io/Download>（安装后确认 `makensis` 在 PATH 中，或下文用全路径调用）
+- `client/dist/知屿/知屿.exe`（PE32+ x86-64 GUI，约 4.3MB）
+- 同级 `settings.json`（可直接编辑 server_url）与 PyInstaller 运行库（整包约 23MB）
+- 压缩包 `client/dist/知屿-1.4.0-win64.zip`
+
+校验（本次构建）：
+
+- `知屿.exe` SHA-256：`06807f96a61d693280b0663197f3adb531387ffd88838deb2fed7c92b27f3436`
+- `知屿-1.4.0-win64.zip` SHA-256：`23b83b2ae7744baa51773acc887bd85f1d904884603d0cbe515eac4badb3fba4`
+
+> 客户端是联网薄壳，不是自带服务端的单文件程序；运行前必须先启动 Docker Compose 服务端。
+
+### 1. 构建容器（Wine + Windows Python，一次性）
+
+脚本 `client/build_windows_in_docker.sh` 会在临时 Docker 容器内安装 `wine64`、下载
+Windows Python 3.12.10 embeddable、安装 PyInstaller 6.22.3 + pywebview 6.2.1，然后构建并自检；
+不会在宿主机安装任何全局包。
 
 ```bash
-pip install pywebview pyinstaller
+# 先确保服务端基础镜像已构建
+docker compose -f deploy/docker-compose.yml build app worker
+
+# 在项目根目录执行（Git Bash / Linux 均可）
+bash client/build_windows_in_docker.sh
 ```
 
-### 2. 产出 one-folder 应用目录（项目根目录执行）
+脚本内的关键路径：
+
+- 构建容器：`knowisle-winbuild`（成功后自动删除；失败时保留供排查）
+- Windows Python：`/opt/winpy`，Wine 前缀：`/opt/wineprefix`
+- 产物：`client/dist/知屿/` 与 `client/dist/知屿-1.4.0-win64.zip`
+
+### 2. 产物结构
+
+`zhiyu.spec` 使用 `contents_directory="."`，因此 `settings.json` 与 `知屿.exe` 同级
+（便于打包后修改服务器地址），并写入 `client/version_info.txt` 的 1.4.0 版本资源。
+
+### 3. 自检（容器内可无 GUI 验证）
+
+脚本第 4 步会在构建容器内执行一次 `知屿.exe --check`，输出 JSON（版本、settings 路径、
+pywebview ok、server_url/窗口尺寸）并以 0 退出；`--version` 输出 `知屿 KnowIsle 1.4.0`。
+如需手工复验，把脚本临时改为保留容器（注释 `trap` 清理），再执行：
 
 ```bash
-pyinstaller --noconfirm --distpath client/dist --workpath client/build client/zhiyu.spec
+docker exec knowisle-winbuild sh -c "cd /srv/knowisle/client/dist/知屿 && \
+  WINEDEBUG=-all WINEPREFIX=/opt/wineprefix /usr/lib/wine/wine64 \
+  'Z:\srv\knowisle\client\dist\知屿\知屿.exe' --check"
 ```
 
-产物：`client/dist/知屿/`（内含 `知屿.exe` 与同级的 `settings.json`）。
+真实窗口运行需在 Windows 桌面（WebView2）验证。
 
-自检（需先启动服务端）：直接双击 `client/dist/知屿/知屿.exe`，应打开窗口并加载 `http://localhost:8080` 的登录页。
+### 4. 可选：NSIS 安装包
 
-### 3. 产出 NSIS 安装包
-
-```bat
-makensis client\installer\knowisle.nsi
-```
-
-产物：`client/installer/knowisle-setup-1.0.0.exe`
-（脚本内路径一律相对脚本自身目录 `${__FILEDIR__}` 解析，任意工作目录执行均可。）
-
-安装包行为：复制应用到 `$PROGRAMFILES64\知屿`、创建开始菜单/桌面快捷方式与卸载程序、
-注册「应用与功能」条目、检测 WebView2 Runtime（缺失时引导打开微软官方下载页，不内置下载器）。
+`client/installer/knowisle.nsi` 已同步 1.4.0；当前构建容器未安装 NSIS，未生成安装包。
+如需安装包，在容器内安装 `nsis` 后执行 `makensis client/installer/knowisle.nsi`，产物为
+`client/installer/knowisle-setup-1.4.0.exe`。
 
 ## 答辩机验证清单
 
 1. 服务端就绪：在 `deploy/` 下 `docker compose up -d`，然后
    `curl http://localhost:8080/healthz` 返回 `{"status":"ok"}`。
-2. 运行 `knowisle-setup-1.0.0.exe` 完成安装，开始菜单/桌面出现「知屿」。
-3. 启动「知屿」→ 打开登录页 `/login`，用演示账号登录成功。
-4. 进入 AI 问答页 `/library/chat`，发起一次提问并得到响应。
-5.（可选）重启答辩机后再启动一次客户端，确认无环境残留问题。
+2. 解压 `知屿-1.4.0-win64.zip`，保持 `知屿.exe` 与同目录运行库、`settings.json` 完整。
+3. 双击 `知屿.exe` → 打开登录页 `/login`，用演示账号登录成功。
+4. 进入 AI 问答页 `/library/chat`，发起一次提问并得到响应（需有效模型 Key）。
+5. 关闭后重新启动一次客户端，确认无环境残留问题。
+6.（可选）安装 NSIS 安装包后从开始菜单启动，重复步骤 3~5。
 
 ## 常见问题（FAQ）
 

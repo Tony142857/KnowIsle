@@ -116,6 +116,20 @@ async def test_nickname_race_returns_422_without_consuming_code(monkeypatch):
     assert await email_fallback.verify_code(redis, "20239999", "123456", consume=False) is True
 
 
+async def test_first_login_required_fields_are_real_name_and_nickname(monkeypatch):
+    """首次登录 need_profile 只声明真实姓名与昵称为必填；年级/专业为选填。"""
+    await _patch_redis(monkeypatch)
+    session = FakeSession(results=[FakeResult(scalar=None)])
+    payload = {"student_no": "20239999", "email": "student@stu.edu.cn", "code": "123456"}
+    with http_client(session) as client:
+        resp = client.post("/api/auth/email/verify", json=payload)
+    assert resp.status_code == 200
+    assert resp.json() == {
+        "need_profile": True,
+        "required": ["real_name", "nickname"],
+    }
+
+
 def test_adjust_credit_locks_and_refreshes_target(monkeypatch):
     monkeypatch.setattr(admin_api, "apply_credit_change", async_value(85))
     target = make_user(9)

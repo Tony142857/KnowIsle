@@ -266,14 +266,15 @@ async def download_resource(
 ):
     """下载原件：仅已上架（本人/admin 同）；计分与流式返回在同一事务前完成。
 
-    download_cost>0：扣下载者贡献分，其中 80%（download_share）分成给上传者；
+    download_cost>0：他人下载时扣下载者贡献分，其中 80%（download_share）分成给上传者；
+    上传者下载自己的资源不扣分、不分账；
     download_cost==0：他人下载给上传者「被下载 +1」奖励，同一用户对同一资源
     仅首次计入（Redis 去重），上传者每日上限 20 分（Redis 故障跳过奖励不阻塞下载）。
     """
     resource = await _get_visible_resource(db, resource_id, user)
     if resource.review_status != "approved":
         raise HTTPException(status_code=404, detail="Not Found")
-    if resource.download_cost > 0:
+    if resource.uploader_id != user.id and resource.download_cost > 0:
         # 行锁串行化并发下载的扣分判定，防并发透支（镜像 posts.py 悬赏托管写法）：
         # user 已被 get_current_user 加载进身份映射，必须 populate_existing=True
         # 强制发出 SELECT ... FOR UPDATE，否则 session.get 直接命中缓存、行锁不生效；
@@ -286,13 +287,12 @@ async def download_resource(
         await grant_score(
             db, user.id, -resource.download_cost, "download_cost", "resource", resource.id
         )
-        if resource.uploader_id != user.id:
-            share = download_share(resource.download_cost)
-            if share > 0:
-                await grant_score(
-                    db, resource.uploader_id, share, "download_share",
-                    "resource", resource.id, course_id=resource.course_id,
-                )
+        share = download_share(resource.download_cost)
+        if share > 0:
+            await grant_score(
+                db, resource.uploader_id, share, "download_share",
+                "resource", resource.id, course_id=resource.course_id,
+            )
     elif resource.uploader_id != user.id:
         reward = 0
         try:

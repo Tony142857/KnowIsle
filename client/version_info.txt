@@ -1,0 +1,33 @@
+# PyInstaller Windows 版本资源（知屿 KnowIsle 桌面客户端 v1.4.0）
+VSVersionInfo(
+  ffi=FixedFileInfo(
+    filevers=(1, 4, 0, 0),
+    prodvers=(1, 4, 0, 0),
+    mask=0x3f,
+    flags=0x0,
+    OS=0x40004,
+    fileType=0x1,
+    subtype=0x0,
+    date=(0, 0),
+  ),
+  kids=[
+    StringFileInfo(
+      [
+        StringTable(
+          "080404b0",
+          [
+            StringStruct("CompanyName", "KnowIsle Team"),
+            StringStruct("FileDescription", "知屿 KnowIsle 桌面客户端"),
+            StringStruct("FileVersion", "1.4.0"),
+            StringStruct("InternalName", "知屿"),
+            StringStruct("LegalCopyright", "MIT License"),
+            StringStruct("OriginalFilename", "知屿.exe"),
+            StringStruct("ProductName", "知屿 KnowIsle"),
+            StringStruct("ProductVersion", "1.4.0"),
+          ],
+        )
+      ]
+    ),
+    VarFileInfo([VarStruct("Translation", [0x0804, 1200])]),
+  ],
+)

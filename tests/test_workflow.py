@@ -25,6 +25,7 @@ from app.moderation.workflow import (
     submit_co_verdict,
 )
 from app.storage.models import (
+    Chapter,
     Chunk,
     Course,
     Document,
@@ -95,6 +96,7 @@ class FakeSession:
         self._seq = defaultdict(int)
         self.users: list = []
         self.courses: list = []
+        self.chapters: list = []
         self.documents: list = []
         self.chunks: list = []
         self.resources: list = []
@@ -108,6 +110,7 @@ class FakeSession:
         return {
             User: self.users,
             Course: self.courses,
+            Chapter: self.chapters,
             Document: self.documents,
             Chunk: self.chunks,
             Resource: self.resources,
@@ -341,12 +344,13 @@ def _seed_approve_scenario(session, with_chunks=True, with_followers=True, with_
     session.seed(uploader)
     if with_course:
         session.seed(_course())
+        session.seed(Chapter(id=500, course_id=10, title="第三章"))
     session.seed(_doc())
     if with_chunks:
         session.seed(
-            _chunk(1001, content="内容一", page_num=3),
-            _chunk(1002, content="内容二", page_num=4),
-            _chunk(1003, content="内容三", page_num=None),
+            _chunk(1001, content="内容一", page_num=3, section="3.1 分页存储"),
+            _chunk(1002, content="内容二", page_num=4, section="3.1 分页存储"),
+            _chunk(1003, content="内容三", page_num=None, section="3.1 分页存储"),
         )
     resource = _resource(review_status="co_reviewing")
     task = _task(stage="final", assignee_ids=[5, 6])
@@ -669,10 +673,11 @@ async def test_final_verdict_approve_derives_public_copy(monkeypatch):
     assert all(c.scope == "public" and c.chapter_id == 500 for c in derived)
     assert all(c.embedding_id == c.chunk_id and c.owner_id == 1 for c in derived)
 
-    # 重 embed（分 2 批）并写入 chunks_public；R2 起 embedding 输入带结构路径
+    # 重 embed（分 2 批）并写入 chunks_public；R2 起 embedding 输入带结构路径，
+    # 派生副本的章节标题从挂载章节回查（v1.4 复核修正）
     assert embedding.batches == [
-        ["第一章 > 正文\n内容一", "第一章 > 正文\n内容二"],
-        ["第一章 > 正文\n内容三"],
+        ["第三章 > 3.1 分页存储 > 正文\n内容一", "第三章 > 3.1 分页存储 > 正文\n内容二"],
+        ["第三章 > 3.1 分页存储 > 正文\n内容三"],
     ]
     assert store.collections == ["chunks_public"]
     # index_document_chunks 按批次 upsert：monkeypatch 后 3 块分 2 批
