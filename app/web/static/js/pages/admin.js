@@ -130,6 +130,8 @@
           await ZY.api.patch('/api/admin/courses/' + c.id, {status: status});
           c.status = status;
           ZY.toast(status === 'active' ? '课程已开通' : '课程已停用', 'success');
+          // 当前状态过滤下列表已变化（如 pending→active），重新拉取以免留下过期行。
+          await this.load(this.page);
         } catch (e) { this.error = e.message; }
         finally { this.busyCourse = null; }
       },

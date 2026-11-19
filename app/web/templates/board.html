@@ -38,7 +38,7 @@
   {# 经验帖 AI 摘要折叠卡（§13：AI 摘要折叠卡） #}
   {% if board == 'experience' and p.ai_summary %}
   <details class="mt-2 rounded-lg border border-accent-200/70 bg-accent-50/60 px-3 py-2 text-xs text-muted">
-    <summary class="cursor-pointer select-none text-accent-700/80 transition-colors hover:text-accent-800">
+    <summary class="cursor-pointer select-none text-accent-800 transition-colors hover:text-accent-900">
       <span class="badge badge-accent mr-1 !px-1 !py-0 !text-[10px]">AI</span>AI 摘要
     </summary>
     <div class="md-body mt-1 leading-6" x-data
@@ -247,7 +247,7 @@
     <p data-slot="excerpt" class="mt-1 line-clamp-2 text-sm text-muted"></p>
     <details data-slot="ai-summary" hidden
              class="mt-2 rounded-lg border border-accent-200/70 bg-accent-50/60 px-3 py-2 text-xs text-muted">
-      <summary class="cursor-pointer select-none text-accent-700/80 transition-colors hover:text-accent-800">
+      <summary class="cursor-pointer select-none text-accent-800 transition-colors hover:text-accent-900">
         <span class="badge badge-accent mr-1 !px-1 !py-0 !text-[10px]">AI</span>AI 摘要
       </summary>
       <div data-slot="ai-summary-body" class="md-body mt-1 leading-6"></div>

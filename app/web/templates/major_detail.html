@@ -52,9 +52,11 @@
     {{ '创建课程空间' if user.role == 'admin' else '申请开通课程空间' }}
   </h2>
   <div class="mt-3 flex flex-col gap-3 sm:flex-row">
-    <input type="text" x-model="name" placeholder="课程名称" required
+    <label for="course-apply-name" class="sr-only">课程名称</label>
+    <input id="course-apply-name" type="text" x-model="name" placeholder="课程名称" required
            class="input-base flex-1">
-    <input type="text" x-model="description" placeholder="简介（选填）"
+    <label for="course-apply-desc" class="sr-only">课程简介（选填）</label>
+    <input id="course-apply-desc" type="text" x-model="description" placeholder="简介（选填）"
            class="input-base flex-1">
     <button @click="submit()" :disabled="loading" class="btn btn-primary">
       <span x-text="loading ? '提交中…' : '{{ '创建' if user.role == 'admin' else '提交申请' }}'"></span>

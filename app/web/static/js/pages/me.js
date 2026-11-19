@@ -21,7 +21,7 @@
       loading: false, score: initialScore,
       logs: [], logsTotal: 0, logsPage: 1, logsLoading: false, logsLoaded: false, logsError: '',
       quota: null, quotaError: '', exchangeCount: 1, exchangeMsg: '', exchangeLoading: false,
-      keyInfo: null, keyEditing: false, keyError: '', keyLoading: false,
+      keyInfo: null, keyLoaded: false, keyEditing: false, keyError: '', keyLoading: false,
       notifActionLoading: false, busyFavorite: '', busyFollow: '',
       keyForm: {base_url: '', api_key: '', model_short: '', model_medium: '', model_long: ''},
       notifs: [], notifsTotal: 0, notifsPage: 1, notifsLoading: false, notifsLoaded: false, notifsError: '',
@@ -101,10 +101,14 @@
       },
       async loadKey() {
         this.keyError = '';
-        try { this.keyInfo = await ZY.api.get('/api/users/me/llm-key'); }
-        catch (e) {
+        try {
+          this.keyInfo = await ZY.api.get('/api/users/me/llm-key');
+        } catch (e) {
           if (e.status === 404) this.keyInfo = null;
           else this.keyError = e.message;
+        } finally {
+          // 首次请求完成前不渲染配置表单，避免“未配置 Key”表单闪现误导用户填写。
+          this.keyLoaded = true;
         }
       },
       startEdit() {

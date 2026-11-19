@@ -291,6 +291,22 @@ def test_get_post_404_and_anonymous_qa_pending(monkeypatch):
     assert body["ai_citations"] == []
 
 
+def test_get_post_count_view_false_skips_increment(monkeypatch):
+    """AI 状态轮询使用 count_view=false，不应把帖子浏览量刷高。"""
+    redis, _ = _patch_posts_common(monkeypatch)
+    redis.kv[ai_answer_key(7)] = "pending"
+    post = make_post(7, board="qa", ai_first_answer=None)
+    session = FakeSession(
+        gets={(Post, 7): post, (User, 1): make_user(1)},
+        results=[FakeResult(scalar=0)],
+    )
+    with http_client(session, None) as client:
+        resp = client.get("/api/posts/7", params={"count_view": "false"})
+    assert resp.status_code == 200
+    assert post.view_count == 10  # 默认 make_post 初始值，未自增
+    assert resp.json()["view_count"] == 10
+
+
 def test_get_post_logged_in_with_ai_answer_and_citations(monkeypatch):
     _patch_posts_common(monkeypatch)
     citations = [{"chunk_id": "pub_d1_00001", "document_id": 3, "chapter": None,

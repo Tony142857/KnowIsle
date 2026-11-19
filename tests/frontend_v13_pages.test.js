@@ -262,3 +262,33 @@ test('admin tabs restore URL and load data only when activated', async () => {
   assert.match(c.ZY.api.calls[0][1], /page=2/);
   assert.match(c.ZY.api.calls[0][1], /size=20/);
 });
+
+test('post editor syncs header back link when switching board', async () => {
+  const c = makeContext('/posts/new?board=qa');
+  const label = {textContent: ''};
+  const link = {href: '', querySelector() { return label; }};
+  c.document.getElementById = id => id === 'post-new-back' ? link : null;
+  loadShared('api.js', c);
+  c.ZY.api.get = async url => url === '/api/users/me' ? {score: 0} : {items: []};
+  load('post_new.js', c);
+  const page = c.postNew('qa', 7);
+  page.$watch = () => {};
+  await page.init();
+  page.switchBoard('experience');
+  assert.equal(link.href, '/boards/experience');
+  assert.equal(label.textContent, '经验长廊');
+});
+
+test('admin course status change refreshes the filtered list', async () => {
+  const c = makeContext('/admin?tab=space');
+  load('admin.js', c);
+  const page = c.adminCourses();
+  page.status = 'pending';
+  page.page = 1;
+  c.getUrls = [];
+  c.ZY.api.patch = async () => ({});
+  c.ZY.api.get = async url => { c.getUrls.push(url); return {items: [], total: 0}; };
+  await page.applyStatus({id: 4, name: '待审课程', status: 'pending'}, 'active');
+  assert.equal(c.getUrls.length, 1);
+  assert.match(c.getUrls[0], /status=pending/);
+});

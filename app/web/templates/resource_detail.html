@@ -152,12 +152,12 @@
           <a href="/library" class="mt-1 inline-flex items-center gap-1 text-brand-700 hover:underline">前往个人库查看 {{ icon('arrow-right', 'h-3.5 w-3.5') }}</a>
         </div>
 
-        <label class="mt-4 block text-xs font-medium text-muted">目标课程</label>
+        <label for="clone-course-select" class="mt-4 block text-xs font-medium text-muted">目标课程</label>
         {# 课程列表加载期骨架行 #}
         <div x-show="coursesLoading" x-cloak class="mt-1 space-y-2" aria-hidden="true">
           <div class="skeleton h-9 rounded-md"></div>
         </div>
-        <select x-model="cloneCourseId" :disabled="cloneDone" x-show="!coursesLoading"
+        <select id="clone-course-select" x-model="cloneCourseId" :disabled="cloneDone" x-show="!coursesLoading"
                 class="input-base mt-1 disabled:opacity-50">
           <option value="">公共库克隆（自动创建）</option>
           <template x-for="c in myCourses" :key="c.id">

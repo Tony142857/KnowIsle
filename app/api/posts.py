@@ -280,13 +280,21 @@ async def get_post(
     post_id: int,
     db: Annotated[AsyncSession, Depends(get_db)],
     user: Annotated[User | None, Depends(get_current_user_optional)],
+    count_view: Annotated[
+        bool, Query(description="是否计入浏览量；前端 AI 状态轮询传 false")
+    ] = True,
 ):
-    """帖子详情：每次访问 view_count+1；含 AI 首答、状态推导与引用溯源。"""
+    """帖子详情：默认每次访问 view_count+1；含 AI 首答、状态推导与引用溯源。
+
+    count_view=false 供前端 AI 首答/摘要状态轮询使用，避免轮询把浏览量刷高；
+    普通详情请求保持默认计数语义。
+    """
     post = await db.get(Post, post_id)
     if post is None:
         raise HTTPException(status_code=404, detail="Not Found")
-    post.view_count += 1
-    await db.commit()
+    if count_view:
+        post.view_count += 1
+        await db.commit()
 
     author = await db.get(User, post.author_id)
     vote_score = (

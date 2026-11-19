@@ -10,7 +10,7 @@
 
 {% block content %}
 <div class="mx-auto max-w-3xl" x-data="postNew('{{ board }}', {{ user.id }})">
-  {{ page_header('发帖', back_href='/boards/' ~ board, back_label=board_name) }}
+  {{ page_header('发帖', back_href='/boards/' ~ board, back_label=board_name, back_id='post-new-back') }}
 
   <form @submit.prevent="submit()" :aria-busy="loading" class="card space-y-4 p-4 sm:p-6 animate-fade-up">
     <p x-show="error" x-text="error" x-cloak role="alert"
@@ -111,12 +111,12 @@
     <div x-show="board === 'experience' && mode === 'edit'" x-cloak x-transition class="space-y-4">
       <template x-for="sec in experienceSections" :key="sec.key">
         <div class="rounded-lg border border-default bg-surface-inset/50 p-3">
-          <label class="block text-xs font-medium text-secondary">
+          <label class="block text-xs font-medium text-secondary" :for="'post-section-' + sec.key">
             <span x-text="sec.label"></span>
             <span class="text-muted" x-text="sec.key === '背景' ? '（必填）' : '（选填）'"></span>
           </label>
           <p class="mt-0.5 text-xs text-muted" x-text="sec.desc"></p>
-          <textarea x-model="sections[sec.key]" rows="4"
+          <textarea x-model="sections[sec.key]" rows="4" :id="'post-section-' + sec.key"
                     class="input-base mt-2 w-full bg-white"
                     :placeholder="sec.placeholder"></textarea>
         </div>
@@ -158,8 +158,8 @@
     </div>
 
     <div>
-      <label class="block text-xs font-medium text-muted">标签（选填，逗号分隔，最多 5 个）</label>
-      <input type="text" x-model="tagsInput"
+      <label for="post-tags" class="block text-xs font-medium text-muted">标签（选填，逗号分隔，最多 5 个）</label>
+      <input id="post-tags" type="text" x-model="tagsInput"
              :placeholder="board === 'experience' ? '如：保研, 夏令营（经验帖常用：保研/竞赛/实习/选课/转专业）' : '如：期中复习, 习题课'"
              class="input-base mt-1 w-full">
     </div>

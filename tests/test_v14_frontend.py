@@ -74,6 +74,16 @@ def test_shared_templates_replace_javascript_dom_strings():
     assert 'id="comment-node-tpl"' in read(TEMPLATES / "post_detail.html")
 
 
+def test_live_counts_and_badges_update_without_full_reload():
+    library = read(TEMPLATES / "library.html")
+    library_js = read(JS / "pages" / "library.js")
+    assert 'data-doc-count' in library and 'data-course-count' in library
+    assert "bumpDocCount" in library_js and "bumpCourseCount" in library_js
+    detail = read(TEMPLATES / "post_detail.html")
+    assert 'x-show="!accepted"' in detail
+    assert "count_view=false" in read(JS / "pages" / "post_detail.js")
+
+
 def test_dynamic_alpine_directives_use_valid_dom_attribute_names():
     for path in JS.rglob("*.js"):
         assert not re.search(r"setAttribute\(['\"]@", read(path)), path

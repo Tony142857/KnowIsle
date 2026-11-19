@@ -70,7 +70,7 @@
   <div class="flex flex-wrap items-center gap-3">
     <h3 class="text-card-title text-primary">{{ c.name }}</h3>
     {% if c.status != 'active' %}<span class="badge badge-slate">{{ '待审批' if c.status == 'pending' else '已停用' }}</span>{% endif %}
-    <span class="text-xs text-muted">{{ item.documents|length }} 份资料</span>
+    <span class="text-xs text-muted" data-doc-count="{{ c.id }}">{{ item.documents|length }} 份资料</span>
     <div class="ml-auto flex flex-wrap items-center gap-2 text-sm">
       <a href="/library/chat?course_id={{ c.id }}" class="text-brand-600 hover:text-brand-700 hover:underline">AI 问答</a>
       <a href="/library/review?course_id={{ c.id }}" class="text-brand-600 hover:text-brand-700 hover:underline">复习工具</a>
@@ -198,7 +198,7 @@
   {% for group in semester_groups %}
   <section class="mb-8" id="sem-section-{{ group.semester.id }}">
     <h2 class="mb-3 flex items-center gap-2 text-lg font-semibold text-primary">{{ group.semester.name }}
-      <span class="text-xs font-normal text-muted">{{ group.courses|length }} 门课程</span></h2>
+      <span class="text-xs font-normal text-muted" data-course-count="{{ group.semester.id }}">{{ group.courses|length }} 门课程</span></h2>
     <div class="grid items-start gap-4 md:grid-cols-2" id="course-grid-{{ group.semester.id }}">
       {% for item in group.courses %}{{ course_card(item, resource_map) }}{% endfor %}
       {% if not group.courses %}<p data-empty-hint class="text-sm text-muted">该学期暂无课程，点击右上角「新建课程」添加。</p>{% endif %}
@@ -246,7 +246,7 @@
   <div class="card card-hover p-4">
     <div class="flex flex-wrap items-center gap-3">
       <h3 class="text-card-title text-primary" data-role="name"></h3>
-      <span class="text-xs text-muted">0 份资料</span>
+      <span class="text-xs text-muted" data-doc-count="">0 份资料</span>
       <div class="ml-auto flex flex-wrap items-center gap-2 text-sm">
         <a data-slot="chat" href="#" class="text-brand-600 hover:underline">AI 问答</a>
         <a data-slot="review" href="#" class="text-brand-600 hover:underline">复习工具</a>

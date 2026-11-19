@@ -1,9 +1,10 @@
 {% from "_icons.html" import icon as icon_svg %}
-{% macro page_header(title, subtitle='', back_href='', back_label='', icon='', eyebrow='', meta='') %}
+{% macro page_header(title, subtitle='', back_href='', back_label='', icon='', eyebrow='', meta='', back_id='') %}
 <header class="mb-6" data-motion="page-header">
   {% if back_href %}
-  <a href="{{ back_href }}" class="inline-flex min-h-11 items-center gap-1 text-sm text-muted transition-colors hover:text-brand-700">
-    {{ icon_svg('arrow-left', 'h-4 w-4') }}{{ back_label }}
+  <a href="{{ back_href }}"{% if back_id %} id="{{ back_id }}"{% endif %}
+     class="inline-flex min-h-11 items-center gap-1 text-sm text-muted transition-colors hover:text-brand-700">
+    {{ icon_svg('arrow-left', 'h-4 w-4') }}<span>{{ back_label }}</span>
   </a>
   {% endif %}
   <div class="flex flex-wrap items-end justify-between gap-4{{ ' mt-2' if back_href }}">

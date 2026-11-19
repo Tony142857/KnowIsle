@@ -19,6 +19,21 @@
     return i >= 0 ? name.slice(i).toLowerCase() : '';
   }
 
+  // 局部计数：上传/建课不再整页刷新，但课程卡资料数与学期课程数必须同步更新。
+  function bumpDocCount(courseId, delta) {
+    const el = document.querySelector('[data-doc-count="' + courseId + '"]');
+    if (!el) return;
+    const count = Math.max(0, (parseInt(el.textContent, 10) || 0) + delta);
+    el.textContent = count + ' 份资料';
+  }
+
+  function bumpCourseCount(semesterId, delta) {
+    const el = document.querySelector('[data-course-count="' + semesterId + '"]');
+    if (!el) return;
+    const count = Math.max(0, (parseInt(el.textContent, 10) || 0) + delta);
+    el.textContent = count + ' 门课程';
+  }
+
   function appendSemesterSection(s) {
     hideLibraryEmpty();
     const host = semesterGroupsEl();
@@ -31,6 +46,7 @@
       h2.textContent = s.name;
       const count = document.createElement('span');
       count.className = 'text-xs font-normal text-muted';
+      count.setAttribute('data-course-count', s.id);
       count.textContent = '0 门课程';
       h2.appendChild(count);
       const grid = document.createElement('div');
@@ -57,6 +73,9 @@
     if (!c.semester_id && uncat) uncat.classList.remove('hidden');
     const card = ZY.ui.fromTemplate('library-course-tpl');
     card.querySelector('[data-role="name"]').textContent = c.name;
+    const docCount = card.querySelector('[data-doc-count]');
+    if (docCount) docCount.setAttribute('data-doc-count', c.id);
+    if (c.semester_id) bumpCourseCount(c.semester_id, 1);
     card.querySelector('[data-slot="chat"]').href = '/library/chat?course_id=' + c.id;
     card.querySelector('[data-slot="review"]').href = '/library/review?course_id=' + c.id;
     card.querySelector('[data-slot="chapter-toggle"]').setAttribute('x-on:click',
@@ -270,6 +289,7 @@
             this.docStates[doc.id] = this.pending[courseId].find((d) => d.id === doc.id);
             ZY.toast(data.dedup ? '文件已存在，已恢复原解析任务' : '上传成功，正在解析入库', 'success');
           }
+          if (!data.dedup) bumpDocCount(courseId, 1);
           const input = document.getElementById('upload-file-' + courseId);
           if (input) input.value = '';
           this.uploadFile = null;

@@ -1,12 +1,14 @@
 # 知屿 KnowIsle · 智能课程知识社区
 
 > 以学生社区为驱动、以结构化 RAG-AI 为学习引擎的大学课程知识平台。
-> 详细设计见《知屿-智能课程知识社区-项目文档.md》（v3.11.2）。
+> 详细设计见《知屿-智能课程知识社区-项目文档.md》（v3.11.3）。
 > 进度跟踪见 [docs/开发进度与目标.md](docs/开发进度与目标.md)（每迭代更新）。
 
 技术栈：FastAPI + Jinja2/Alpine.js/HTMX/Tailwind · PostgreSQL 16 · Redis 7 · SeaweedFS（S3） · Chroma · ARQ · Docker Compose
 
 ## 当前状态
+
+**v1.4 交互与显示复核**（2026-11-19，feature 分支，重点检查交互逻辑与页面显示）：在 v1.4 视觉/交互基座上完成第三轮全量复核，**不新增 API 路径**，仅给 `GET /api/posts/{id}` 增加可选 `count_view=false` 查询参数。修复：①**浏览量被轮询刷高**——AI 首答/经验摘要状态轮询改为 `count_view=false`，轮询不再重复计入 `view_count`；②**悬赏徽章重复**——求援帖采纳后同时显示“悬赏 N 分”与“已结算”，现只保留“已结算”；③**局部计数不刷新**——个人库上传资料后课程卡“份资料”、新建课程后学期“门课程”即时同步；④**发帖页返回链过期**——切换板块或恢复草稿后页头返回链/板块名同步更新；⑤**后台过滤残留**——课程审批/停用后按当前状态过滤重新拉取，不再留下过期行；⑥**可访问性与显示**——经验长廊 AI 摘要折叠标题对比度（axe serious）、个人中心自定义 Key 首屏表单闪现、课程申请/标签/克隆课程/经验模板字段缺失 label；⑦**关帖交互**——已关闭帖子隐藏评论回复入口，服务端仍保留最终校验。验收：容器内 Ruff 全绿；pytest **662 passed + 2 skipped**（覆盖率 87%）；Node 前端契约 **15/15**；Playwright 非 AI 门槛 **2/2**（全页面/axe/控制台/外联/横向溢出 + 键盘/200% 缩放/forced-colors/reduced-motion；19 页面 × 5 视口 × 5 类角色，axe 0 critical/serious、控制台 0 错误、0 外联），另人工走查登录/建课/上传/投稿/协审/终审/发帖/采纳/收藏/关注/搜索/管理后台/移动端；真实 DeepSeek Key 仍 401，AI 相关功能按 Owner 要求跳过验收。版本仍为 v1.4；数据库保留 `seed_demo.py` 演示数据（管理员 `20230001` + 4 个演示账号 + 5 个专业 + 3 门公共课程 + 9 篇演示帖），本轮临时账号/课程/文档/资源/帖子已清理；镜像 `knowisle-app:1.4.0` 重建后同步，`v1.4` tag 重指最终提交（不推送远程）；服务器仍为可选增补，不在本次目标内。
 
 **v1.4 现代知识平台前端全面升级**（2026-10-26，feature 分支，前端与质量门槛为主，未新增/删改 API 路径与请求响应结构）：**语义设计令牌 v4**（surface/text/border/status 与 CSS 变量统一映射，全站 slate/red 等色板工具类清零，正文/辅助文字/焦点达到 WCAG AA，翡翠绿 favicon）· **全站页面骨架**（19 个页面统一内容宽度/Tab/筛选/空错态；16 个内容页接入共享页头，首页/登录/404 使用专用页头）· **组件体系与去重**（`_components.html` 8 个宏 + `render.js` 模板克隆渲染，课程卡/章节节点/评论节点/个人库课程卡消灭 JS 字符串 DOM，管理后台改为同一份响应式数据结构）· **内容优先排版**（display/title/card-title/body/caption/num/code 字级，46rem 阅读宽度、数字表格对齐、代码与长 URL 防溢出）· **Motion One 10.18.0 本地按需动效**（150~250ms，页头/卡片/Tab/弹窗/引用高亮，reduced-motion 全降级）· **按需加载与无障碍**（marked/DOMPurify/highlight 仅 5 个 Markdown 页面加载、ECharts 仅运营看板 Tab 动态加载、44px 目标、360~1440px、200% 缩放、forced-colors、键盘 Tab、axe 无 critical/serious）· **容器化浏览器质量门槛**（Playwright + axe-core 覆盖 19 页面 × 5 视口（匿名/学生/协审/共建/管理员 5 类角色），控制台/外联/CSP/截图）· 修复草稿双实现、聊天异常引用空数组、新课程共享卡片初始化、个人中心未配置 Key 空值、首次问答额度预检唯一键锁，以及 Gunicorn SSE 默认 30 秒超时问题；验收 Ruff 全绿 + pytest **660 passed + 2 skipped**（覆盖率 87%）+ Node 前端契约 13/13 + 浏览器测试 3/3（AI 步骤本地 mock；真实 DeepSeek Key 本次 401）；镜像 knowisle-app:1.4.0；git tag v1.4
 
@@ -109,6 +111,8 @@ MSYS_NO_PATHCONV=1 docker run --rm --add-host=host.docker.internal:host-gateway 
   -v "D:/desktop/ZhiYu:/srv/knowisle" -w /srv/knowisle \
   mcr.microsoft.com/playwright/python@sha256:640d578aae63cfb632461d1b0aecb01414e4e020864ac3dd45a868dc0eff3078 \
   sh -c "pip install -q -r requirements-dev.txt -r requirements-browser.txt && pytest -q tests/test_v14_browser.py"
+# AI Key 不可用时只跑不依赖实时模型的页面/axe 与键盘门槛：
+# ... pytest -q tests/test_v14_browser.py -k "all_pages_viewports_axe_console_and_assets or keyboard_zoom_forced_colors_and_reduced_motion"
 # 截图：tests/artifacts/v14/（临时全量）；docs/images/v14/（评审精选）
 docker rm -f knowisle-v14-preview                    # 验收后移除预览容器
 
@@ -149,17 +153,20 @@ tests/          pytest（纯函数 / API 契约 / 模板与内存替身 / 黄金
 - Embedding 模型 bge-small-zh-v1.5 在镜像构建时预下载（经 hf-mirror），运行时 `HF_HUB_OFFLINE=1` 离线加载
 - 数据库迁移：`alembic revision --autogenerate -m "..."`，迁移随 app 容器启动自动执行
 
-## 演示数据（可选）
+## 演示数据（当前已灌入 seed_demo）
 
-当前数据库**只有管理员** `20230001`（邮箱 `admin@stu.example.edu.cn`），没有演示账号、专业、课程、帖子或资料。
+当前数据库除管理员 `20230001`（`admin@stu.example.edu.cn`）外，已保留 `scripts/seed_demo.py` 生成的 4 个演示账号（学生 `20260001`、协审员 `20260101`/`20260102`、共建者 `20260201`）、5 个专业、3 门公共课程（含章节树）与 9 篇演示帖。种子**不创建 documents/resources**，演示用真实资料需现场上传并投稿。
 
-需要按演示剧本走查时，再执行：
+重跑种子脚本是幂等的（已存在项全部 skip）；需要精确重建时：
 
 ```bash
 docker compose -f deploy/docker-compose.yml exec app python scripts/seed_demo.py
+# 精确删除 seed 演示数据后重建（需显式确认）：
+docker compose -f deploy/docker-compose.yml exec -e ALLOW_SEED_RESET=1 app sh -c \
+  "python scripts/seed_demo.py --reset"
 ```
 
-该命令会创建 4 个 seed 演示账号（学生 `20260001`、协审员 `20260101`/`20260102`、共建者 `20260201`）、3 门公共课程与 9 篇演示帖；不需要演示时保持当前空库即可。完整账号与流程见 [docs/演示剧本与检查清单.md](docs/演示剧本与检查清单.md)（该文档是可选演示手册，不代表当前库已灌入）。
+完整账号与流程见 [docs/演示剧本与检查清单.md](docs/演示剧本与检查清单.md)。
 
 ## 许可
 

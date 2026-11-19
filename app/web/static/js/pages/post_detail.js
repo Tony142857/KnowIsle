@@ -105,7 +105,7 @@
   // 单条评论：点赞 + 楼内回复 + 采纳
   window.commentBox = function (commentId, score, myVote, loggedIn, canAccept, eligible) {
     return {
-      score: score, myVote: myVote, loading: false, error: '',
+      score: score, myVote: myVote, loading: false, error: '', closed: !!pageData().closed,
       canAccept: canAccept, initiallyAcceptable: eligible === undefined ? canAccept : eligible,
       replyOpen: false, replyContent: '', replyError: '',
       init() {
@@ -136,6 +136,7 @@
         finally { this.loading = false; }
       },
       async reply() {
+        if (this.closed) { this.replyError = '帖子已关闭，无法回复'; return; }
         const content = this.replyContent.trim();
         if (!content) { this.replyError = '回复内容不能为空'; return; }
         this.saveReplyDraft();
@@ -281,7 +282,8 @@
         this.refreshing = true;
         if (!automatic) this.error = '';
         try {
-          const data = await ZY.api.get('/api/posts/' + postId);
+          // 轮询只读取状态与结果，不重复计入浏览量（count_view=false 为后端显式约定）
+          const data = await ZY.api.get('/api/posts/' + postId + '?count_view=false');
           this.status = data[field] || 'failed';
           if (this.status === 'pending') return;
           this.stop();

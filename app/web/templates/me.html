@@ -181,9 +181,13 @@
       <div x-show="keyError" x-cloak role="alert" class="mt-3 rounded bg-danger-soft px-3 py-2 text-sm text-danger">
         <span x-text="keyError"></span><button type="button" x-show="!keyInfo" @click="loadKey()" class="ml-2 underline">重试</button>
       </div>
+      <div x-show="!keyLoaded" class="mt-3 space-y-2" aria-hidden="true">
+        <div class="skeleton h-9 rounded-md"></div>
+        <div class="skeleton h-9 rounded-md"></div>
+      </div>
 
       {# 已配置：只读展示 + 修改 / 删除 #}
-      <div x-show="keyInfo && keyInfo.configured && !keyEditing" x-cloak>
+      <div x-show="keyLoaded && keyInfo && keyInfo.configured && !keyEditing" x-cloak>
         <dl class="mt-3 space-y-2 text-sm">
           <div class="flex justify-between gap-4">
             <dt class="shrink-0 text-muted">Base URL</dt>
@@ -213,7 +217,7 @@
       </div>
 
       {# 未配置或编辑中：配置表单 #}
-      <div x-show="!keyInfo || !keyInfo.configured || keyEditing" x-cloak class="mt-3 space-y-2">
+      <div x-show="keyLoaded && (!keyInfo || !keyInfo.configured || keyEditing)" x-cloak class="mt-3 space-y-2">
         <input type="text" x-model="keyForm.base_url" placeholder="Base URL，如 https://api.deepseek.com/v1"
                aria-label="Base URL" class="input-base">
         <input type="password" x-model="keyForm.api_key" placeholder="API Key（保存后不再回显）"

@@ -55,7 +55,7 @@
       {{ icon('thumb-down', 'w-3.5 h-3.5') }}
     </button>
     {% if logged_in %}
-    <button @click="replyOpen = !replyOpen; replyError = ''"
+    <button x-show="!closed" @click="replyOpen = !replyOpen; replyError = ''"
             class="text-muted transition-colors hover:text-brand-700">回复</button>
     <button type="button" @click="ZY.report('comment', {{ c.id }})"
             class="text-muted transition-colors hover:text-danger">举报</button>
@@ -90,6 +90,7 @@
 {# 页面数据（CSP：application/json 数据块不执行，允许内联）：JS 局部插入评论节点时取当前用户信息 #}
 <script type="application/json" id="post-page-data">
 {{ {'post_id': post.id, 'board': post.board, 'is_author': is_author,
+    'closed': post.status == 'closed',
     'settled': post.accepted_comment_id is not none,
     'user': {'nickname': user.nickname, 'avatar_url': user.avatar_url} if user else none} | tojson }}
 </script>
@@ -97,17 +98,21 @@
 {% call page_header(post.title, back_href='/boards/' ~ post.board,
                     back_label={'qa': '知屿问答', 'discuss': '讨论区', 'experience': '经验长廊', 'bounty': '资料求援'}[post.board],
                     eyebrow='社区讨论') %}
+  {# 共享 accepted 状态：悬赏采纳后隐藏静态“悬赏 N 分”，只保留“已结算”一枚徽章。 #}
+  <span class="contents" x-data="{ accepted: {{ 'true' if post.accepted_comment_id else 'false' }} }"
+        @zy:accepted.window="accepted = true">
   {% if post.status == 'featured' %}<span class="badge badge-accent">精华</span>{% endif %}
   {% if post.board == 'bounty' %}
     {% if post.accepted_comment_id %}<span class="badge badge-brand">已结算</span>
-    {% else %}<span class="badge badge-accent">悬赏 {{ post.bounty_score }} 分</span>{% endif %}
+    {% else %}<span x-show="!accepted" class="badge badge-accent">悬赏 {{ post.bounty_score }} 分</span>{% endif %}
   {% elif post.accepted_comment_id %}<span class="badge badge-brand">已采纳</span>{% endif %}
   {% if not post.accepted_comment_id %}
-  <span x-data="{accepted: false}" @zy:accepted.window="accepted = true" x-show="accepted" x-cloak class="badge badge-brand">
+  <span x-show="accepted" x-cloak class="badge badge-brand">
     {{ icon('check', 'w-3 h-3') }} {{ '已结算' if post.board == 'bounty' else '已采纳' }}
   </span>
   {% endif %}
   {% if post.status == 'closed' %}<span class="badge badge-slate">已关闭</span>{% endif %}
+  </span>
   <span class="text-xs text-muted">{{ author.nickname }} · 浏览 {{ post.view_count }}</span>
 {% endcall %}
 <div class="mb-6 flex flex-wrap items-center gap-3 text-xs text-muted">
@@ -336,7 +341,7 @@
               class="btn btn-ghost px-2.5 py-1 text-xs">
         {{ icon('thumb-down', 'w-3.5 h-3.5') }}
       </button>
-      <button @click="replyOpen = !replyOpen; replyError = ''"
+      <button x-show="!closed" @click="replyOpen = !replyOpen; replyError = ''"
               class="text-muted transition-colors hover:text-brand-700">回复</button>
       <button type="button" @click="report(commentId)" class="text-muted transition-colors hover:text-danger">举报</button>
       <button x-show="canAccept" x-cloak @click="accept()" :disabled="loading"

@@ -38,6 +38,8 @@
         this.restoreDraft();
         const preselect = new URLSearchParams(window.location.search).get('course_id');
         if (preselect && /^\d+$/.test(preselect)) this.courseId = preselect;
+        if (this.board === 'experience') { this.courseId = ''; this.chapterId = ''; }
+        this.syncHeader();
         await Promise.all([this.loadCourses(), this.loadScore()]);
         if (this.courseId) await this.loadChapters(true);
         for (const key of ['title', 'content', 'tagsInput', 'bountyScore', 'courseId', 'chapterId', 'board']) {
@@ -84,6 +86,17 @@
         this.board = board;
         this.mode = 'edit';
         if (board === 'experience') { this.courseId = ''; this.chapterId = ''; }
+        this.syncHeader();
+      },
+      syncHeader() {
+        // 页头由 SSR 按初始板块渲染；切换板块或恢复草稿后同步返回链与板块名，
+        // 避免返回按钮仍指向进入页面时的板块。
+        const link = document.getElementById('post-new-back');
+        if (!link) return;
+        const labels = {qa: '知屿问答', discuss: '讨论区', experience: '经验长廊', bounty: '资料求援'};
+        link.href = '/boards/' + this.board;
+        const label = link.querySelector('span');
+        if (label) label.textContent = labels[this.board] || '';
       },
       showPreview() {
         this.mode = 'preview';
