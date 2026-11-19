@@ -32,3 +32,6 @@ backups/
 .vscode/
 .DS_Store
 Thumbs.db
+
+# agents约束
+AGENTS.md
