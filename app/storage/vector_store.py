@@ -138,6 +138,12 @@ class VectorStore:
             timeout=60,
         )
 
+    async def delete(self, collection: str, ids: list[str]) -> None:
+        """按 ID 批量删除向量（空列表直接跳过）。"""
+        if not ids:
+            return
+        await self._post("delete", collection, "delete", payload={"ids": ids}, timeout=30)
+
     async def query(
         self,
         collection: str,

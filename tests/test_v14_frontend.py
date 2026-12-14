@@ -21,8 +21,8 @@ def read(path: Path) -> str:
 
 
 def test_semantic_tokens_v4_cover_surface_text_border_and_status():
-    config = read(JS / "tailwind-config.js")
-    css = read(WEB / "static/css/main.css")
+    config = read(ROOT / "frontend/tailwind.config.js")
+    css = read(WEB / "static/dist/app.css")
     tokens = (
         "surface", "primary", "secondary", "muted", "default", "strong",
         "success", "warning", "danger", "info",
@@ -31,8 +31,11 @@ def test_semantic_tokens_v4_cover_surface_text_border_and_status():
         assert token in config
     assert "--surface-page" in css and "--text-primary" in css and "--border-default" in css
     assert "display" in config and "caption" in config and "num" in config and "code" in config
-    # 动态 :class 使用的语义类必须在 CSS 提供，避免 Play CDN 只扫描静态 class 导致失效
-    for dynamic in ("bg-default", "bg-inverse", "bg-danger-soft", "border-danger-border", "text-disabled"):
+    # 动态 :class 使用的语义类必须在编译后的静态 CSS 提供
+    for dynamic in (
+        "bg-default", "bg-inverse", "bg-danger-soft", "border-danger-border",
+        "text-disabled", "bg-brand-soft", "bg-surface-elevated",
+    ):
         assert f".{dynamic}" in css, dynamic
 
 
@@ -43,16 +46,22 @@ def test_markdown_assets_load_only_where_needed():
 
 
 def test_motion_one_is_local_pinned_and_reduced_motion_aware():
-    vendor = WEB / "static/vendor/motion-10.18.0.min.js"
-    assert vendor.exists()
-    digest = hashlib.sha256(vendor.read_bytes()).hexdigest()
-    # 与仓库中的 LF 标准文件一致；vendor 压缩 JS 由 .gitattributes 禁止换行转换。
-    assert digest == "31b6d1e7e3193bb7aa484a526be5633b19a36e835d8472ea4b9cffc961c7954d"
-    assert (WEB / "static/vendor/motion-LICENSE.txt").exists()
+    gsap_js = WEB / "static/vendor/gsap/gsap.min.js"
+    st_js = WEB / "static/vendor/gsap/ScrollTrigger.min.js"
+    assert gsap_js.exists() and st_js.exists()
+    assert (
+        hashlib.sha256(gsap_js.read_bytes()).hexdigest()
+        == "5468a19b889d234135baaad67b35ac892701f45fe3328b27eeab3aa4f4a479a7"
+    )
+    assert (
+        hashlib.sha256(st_js.read_bytes()).hexdigest()
+        == "d705d104381eeb97768ddc537f0f7a52fad6e3f168946b2400f0207298b22d8d"
+    )
+    assert (WEB / "static/vendor/gsap/LICENSE.txt").exists()
     wrapper = read(JS / "motion.js")
     assert "prefers-reduced-motion: reduce" in wrapper
-    assert "duration: 0.2" in wrapper
-    assert "highlight" in wrapper and "update" in wrapper and "tabs" in wrapper
+    for fn in ("hero", "reveal", "highlight", "update", "tabs", "countUp"):
+        assert fn in wrapper
 
 
 def test_single_drafts_implementation_with_expiry_and_user_scope():
@@ -108,10 +117,10 @@ def test_rich_pages_use_shared_page_header_and_component_macros_exist():
 
 
 def test_accessibility_motion_and_forced_colors_contracts():
-    css = read(WEB / "static/css/main.css")
-    assert "prefers-reduced-motion: reduce" in css
-    assert "forced-colors: active" in css
-    assert "min-height: 2.75rem" in css
+    css = read(WEB / "static/dist/app.css")
+    assert re.search(r"prefers-reduced-motion:\s*reduce", css)
+    assert re.search(r"forced-colors:\s*active", css)
+    assert re.search(r"min-height:\s*2\.75rem", css)
     course = read(JS / "pages/course_detail.js")
     admin = read(JS / "pages/admin.js")
     assert "nextTab" in course and "firstTab" in course
@@ -135,12 +144,19 @@ def test_large_vendors_load_on_demand():
     assert "ensureEcharts" in script and "echarts-5.6.0.min.js" in script
     assert "tab !== 'dashboard'" in script
     base = read(TEMPLATES / "base.html")
+    assert "gsap.min.js" not in base
+    assert "ScrollTrigger.min.js" not in base
+    assert "tailwind-3.4.16.js" not in base
     assert "motion-10.18.0.min.js" not in base
+    assert "theme-init.js" in base
+    assert "/static/dist/app.css" in base
     assert "motion.js" in base
+    assert "command-palette.js" in base
 
 
 def test_templates_keep_csp_and_no_runtime_external_assets():
-    for name in PAGE_NAMES | {"base", "_components", "_page_header", "_icons", "_illustrations", "_precheck"}:
+    macros = {"base", "_brand", "_components", "_page_header", "_icons", "_illustrations", "_precheck"}
+    for name in PAGE_NAMES | macros:
         text = read(TEMPLATES / f"{name}.html")
         assert not re.search(r"(?<![:\w-])style\s*=", text), name
         inline_handlers = r"(?<![@\w:-])on(?:click|change|submit|load|error|keydown|input)\s*="

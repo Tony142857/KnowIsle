@@ -1,166 +1,194 @@
 {% extends "base.html" %}
 {% block title %}登录 · 知屿 KnowIsle{% endblock %}
+{% from "_brand.html" import brand_mark %}
 {% from "_icons.html" import icon %}
 {% block head %}
-{# 页面交互外置（CSP 兼容）；非 defer 以保证在 Alpine 启动前完成组件注册 #}
+{# 登录页交互外置（CSP 兼容）；非 defer 以保证在 Alpine 启动前完成组件注册 #}
 <script src="/static/js/pages/login.js"></script>
 {% endblock %}
 {% block content %}
-<div class="mx-auto max-w-4xl py-4 md:py-10 animate-fade-up" x-data="loginForm()">
-  <div class="grid overflow-hidden rounded-card border border-default bg-white shadow-card md:grid-cols-2">
+<div id="login-stage" class="mx-auto max-w-5xl py-4 md:py-10" x-data="loginForm()">
+  <div class="grid overflow-hidden rounded-3xl border border-default bg-surface-raised shadow-lift md:grid-cols-12">
 
-    {# ===== 品牌视觉面板（≥md 显示，移动端自动单栏）：翡翠绿渐变 + 岛屿意象 ===== #}
-    <div class="relative hidden overflow-hidden md:flex flex-col justify-center bg-gradient-to-br from-brand-600 via-brand-700 to-brand-900 p-10 text-white">
-      <div class="pointer-events-none absolute -top-16 -right-16 h-48 w-48 rounded-full bg-brand-400/20 blur-3xl" aria-hidden="true"></div>
-      <div class="pointer-events-none absolute bottom-10 -left-10 h-40 w-40 rounded-full bg-accent-400/15 blur-2xl" aria-hidden="true"></div>
-      <div class="relative">
-        <p class="text-xs font-medium tracking-widest text-brand-200">知屿 KnowIsle</p>
-        <h2 class="mt-3 text-2xl font-bold leading-snug">每门课程是一座知识岛屿</h2>
-        <p class="mt-3 text-sm leading-relaxed text-brand-100/90">
-          学生社区驱动 · 结构化 RAG-AI 学习引擎，让资料、问答与经验沉淀为可检索的知识。
+    {# ===== 桌面端左 5 栏：知识群岛拓扑 + 三大亮点玻璃卡 ===== #}
+    <div class="login-visual-panel hidden flex-col justify-between p-8 lg:p-10 md:col-span-5 md:flex">
+      <div class="relative z-10">
+        <div class="flex items-center gap-3">
+          {{ brand_mark('h-10 w-10 shrink-0 shadow-card rounded-2xl') }}
+          <div>
+            <p class="text-sm font-bold tracking-tight text-white">知屿 KnowIsle</p>
+            <p class="text-[11px] font-semibold uppercase tracking-[0.18em] text-brand-300">KNOWLEDGE ISLANDS</p>
+          </div>
+        </div>
+
+        <h2 data-hero-stagger class="mt-6 text-2xl font-extrabold leading-snug text-white">
+          每门课程是一座知识岛屿
+        </h2>
+        <p data-hero-stagger class="mt-2.5 text-sm leading-relaxed text-brand-100/85">
+          学生社区驱动 · 结构化 RAG-AI 学习引擎，让讲义、推导与经验沉淀为可检索的群岛网络。
         </p>
-        <ul class="mt-8 space-y-4 text-sm text-brand-50">
+
+        {# 群岛信号拓扑 SVG（零固定 id 与内联属性） #}
+        <div class="mt-5 overflow-hidden rounded-2xl border border-brand-400/25 bg-brand-950/50 p-2">
+          <svg viewBox="0 0 320 112" class="h-auto w-full" fill="none" aria-hidden="true">
+            <path data-hero-arc d="M46 78 C98 28, 134 26, 166 56" stroke="#34d399" stroke-width="2" stroke-linecap="round"/>
+            <path data-hero-arc d="M166 56 C206 34, 240 34, 276 62" stroke="#f5b74f" stroke-opacity="0.88" stroke-width="2" stroke-linecap="round"/>
+            <path d="M24 82 L46 66 L74 74 L62 94 L32 92 Z" fill="#065f46" stroke="#34d399" stroke-width="1.3"/>
+            <path d="M138 56 L166 34 L196 50 L184 78 L148 76 Z" fill="#047857" stroke="#6ee7b7" stroke-width="1.6"/>
+            <path d="M250 62 L276 48 L302 58 L292 80 L258 78 Z" fill="#064e3b" stroke="#f5b74f" stroke-opacity="0.75" stroke-width="1.3"/>
+            <circle data-hero-pulse cx="166" cy="56" r="5" fill="#f5b74f"/>
+            <circle data-hero-pulse cx="276" cy="62" r="3.5" fill="#6ee7b7"/>
+          </svg>
+        </div>
+
+        <ul class="mt-6 space-y-2.5 text-xs">
           {% for name, title, description in [
-            ('list', '结构化解析', '上传资料自动切分章节大纲，沉淀为可检索的知识切片。'),
-            ('link', '引用溯源', 'AI 回答逐条标注出处，一键跳回资料原文位置核验。'),
-            ('star', '社区激励', '贡献资料与答案获得成长值，优质内容被采纳沉淀。'),
+            ('list', '结构化解析', '上传资料自动切分章节大纲，沉淀为可检索知识切片。'),
+            ('link', '行内引用溯源', 'AI 回答标注 [1][2] 出处，一键定位资料原文位置。'),
+            ('award', '社区协同共创', '投稿与精华问答积累成长值，共享高评分课程资源。'),
           ] %}
-          <li class="flex items-start gap-3">
-            <span class="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white/10 text-brand-100">
-              {{ icon(name, 'h-5 w-5') }}
+          <li data-hero-stagger class="login-feature-card flex items-start gap-3">
+            <span class="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-brand-400/20 text-brand-200">
+              {{ icon(name, 'h-4 w-4') }}
             </span>
-            <span><strong class="font-medium text-white">{{ title }}</strong><br>
-              <span class="text-brand-100/80">{{ description }}</span></span>
+            <div>
+              <p class="font-semibold text-white">{{ title }}</p>
+              <p class="mt-0.5 leading-relaxed text-brand-100/80">{{ description }}</p>
+            </div>
           </li>
           {% endfor %}
         </ul>
       </div>
-      {# 海浪装饰（面板底部，纯 SVG） #}
-      <svg class="pointer-events-none absolute bottom-0 left-0 h-16 w-full text-white/10" viewBox="0 0 600 64"
-           preserveAspectRatio="none" aria-hidden="true">
-        <path fill="currentColor" d="M0,32 C120,12 240,48 360,30 C480,12 540,40 600,26 L600,64 L0,64 Z"/>
-      </svg>
+
+      <p class="relative z-10 mt-6 text-[11px] text-brand-200/75">
+        仅限校内学号与校园邮箱验证通行 · 安全会话自动托管
+      </p>
     </div>
 
-    {# ===== 移动端紧凑品牌头条（<md 时桌面分屏面板隐藏的替代，card-tinted 风格） ===== #}
-    <div class="relative overflow-hidden border-b border-brand-100 bg-gradient-to-br from-brand-50 via-white to-brand-50/60 px-5 py-4 md:hidden">
+    {# ===== 移动端紧凑品牌头条（<md 时左栏隐藏的语义替代） ===== #}
+    <div class="card-tinted rounded-none border-0 border-b border-default px-5 py-4 md:hidden">
       <div class="flex items-center gap-3">
-        <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-600/10 text-brand-600">
-          {{ icon('lighthouse', 'h-5 w-5') }}
-        </span>
+        {{ brand_mark('h-9 w-9 shrink-0') }}
         <div>
-          <p class="text-xs font-medium tracking-widest text-brand-600">知屿 KnowIsle</p>
+          <p class="text-xs font-bold tracking-wider text-brand">知屿 KnowIsle</p>
           <p class="mt-0.5 text-sm font-semibold text-primary">每门课程是一座知识岛屿</p>
         </div>
       </div>
-      {# 小海浪装饰（右下角，纯 SVG） #}
-      <svg class="pointer-events-none absolute bottom-0 right-0 h-5 w-24 text-brand-200/70" viewBox="0 0 96 20"
-           preserveAspectRatio="none" aria-hidden="true">
-        <path fill="currentColor" d="M0,12 C16,4 32,18 48,10 C64,2 80,14 96,8 L96,20 L0,20 Z"/>
-      </svg>
     </div>
 
-    {# ===== 表单卡 ===== #}
-    <div class="p-6 sm:p-8">
-      <h1 class="text-xl font-bold text-center text-primary">登录知屿</h1>
-      {% if college_name %}
-      <p class="mt-1 text-center text-xs text-muted">{{ college_name }}</p>
-      {% endif %}
-      <p class="mt-1 text-center text-xs text-muted">登录即认证 · 不对校外开放注册（§3.1 邮箱降级通道）</p>
+    {# ===== 右 7 栏：双主题三步登录表单卡 ===== #}
+    <div class="p-6 sm:p-8 lg:p-10 md:col-span-7">
+      <div class="text-center md:text-left">
+        <span class="badge badge-brand">校园统一认证通道</span>
+        <h1 class="mt-2.5 text-title text-primary">登录知屿</h1>
+        {% if college_name %}
+        <p class="mt-1 text-xs font-medium text-secondary">{{ college_name }}</p>
+        {% endif %}
+        <p class="mt-1 text-xs text-muted">登录即认证 · 不对校外开放注册（§3.1 邮箱降级通道）</p>
+      </div>
 
-      {# 步骤指示：1 发送验证码 → 2 验证登录 → 3 补全资料（仅首次） #}
-      <ol class="mt-6 flex items-center gap-2 text-xs">
+      {# 三步进度指示线 #}
+      <ol class="mt-6 flex items-center gap-2 text-xs" aria-label="登录步骤">
         <li class="flex items-center gap-1.5">
-          <span class="flex h-5 w-5 items-center justify-center rounded-full text-[11px] transition-colors"
+          <span class="flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-bold transition-colors"
                 :class="step >= 1 ? 'bg-brand-600 text-white' : 'bg-surface-inset text-muted'">1</span>
-          <span :class="step === 1 ? 'font-medium text-brand-700' : 'text-muted'">发送验证码</span>
+          <span :class="step === 1 ? 'font-semibold text-brand' : 'text-muted'">发送验证码</span>
         </li>
-        <li class="h-px flex-1 bg-default"></li>
+        <li class="step-connector" :class="step >= 2 ? 'step-connector-done' : ''"></li>
         <li class="flex items-center gap-1.5">
-          <span class="flex h-5 w-5 items-center justify-center rounded-full text-[11px] transition-colors"
+          <span class="flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-bold transition-colors"
                 :class="step >= 2 ? 'bg-brand-600 text-white' : 'bg-surface-inset text-muted'">2</span>
-          <span :class="step === 2 ? 'font-medium text-brand-700' : 'text-muted'">验证登录</span>
+          <span :class="step === 2 ? 'font-semibold text-brand' : 'text-muted'">验证登录</span>
         </li>
-        <li class="h-px flex-1 bg-default"></li>
+        <li class="step-connector" :class="step >= 3 ? 'step-connector-done' : ''"></li>
         <li class="flex items-center gap-1.5">
-          <span class="flex h-5 w-5 items-center justify-center rounded-full text-[11px] transition-colors"
+          <span class="flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-bold transition-colors"
                 :class="step >= 3 ? 'bg-brand-600 text-white' : 'bg-surface-inset text-muted'">3</span>
-          <span :class="step === 3 ? 'font-medium text-brand-700' : 'text-muted'">补全资料</span>
+          <span :class="step === 3 ? 'font-semibold text-brand' : 'text-muted'">补全资料</span>
         </li>
       </ol>
 
-      {# 错误与字段通过 aria-describedby 关联；失败时 Alpine 不清空已输入内容。 #}
       <p id="login-error" x-show="error" x-text="error" x-cloak role="alert"
-         class="mt-4 rounded bg-danger-soft px-3 py-2 text-sm text-danger"></p>
+         class="status-danger mt-5"></p>
       <p id="login-hint" x-show="hint" x-text="hint" x-cloak role="status"
-         class="mt-4 rounded bg-brand-50 px-3 py-2 text-sm text-brand-700"></p>
+         class="status-success mt-5"></p>
 
       <form @submit.prevent="step === 1 ? sendCode() : verify()" :aria-busy="loading" class="mt-6">
         <div class="space-y-4">
-          <div>
-            <label for="login-student-no" class="text-xs font-medium text-muted">学号</label>
+          <div class="form-field">
+            <label for="login-student-no" class="field-label">学号</label>
             <input id="login-student-no" name="student_no" type="text" x-model="student_no" required
                    autocomplete="username" aria-describedby="login-error"
-                   placeholder="请输入学号" :disabled="step > 1 || loading" class="input-base mt-1">
+                   placeholder="请输入学号" :disabled="step > 1 || loading" class="input-base">
           </div>
-          <div>
-            <label for="login-email" class="text-xs font-medium text-muted">校园邮箱</label>
+
+          <div class="form-field">
+            <label for="login-email" class="field-label">校园邮箱</label>
             <input id="login-email" name="email" type="email" x-model="email" required
                    autocomplete="email" aria-describedby="login-email-help login-error"
-                   placeholder="name@school.edu.cn" :disabled="step > 1 || loading" class="input-base mt-1">
-            <p id="login-email-help" class="mt-1 text-xs text-muted">仅用于学校身份认证，验证码 10 分钟内有效。</p>
+                   placeholder="name@school.edu.cn" :disabled="step > 1 || loading" class="input-base">
+            <p id="login-email-help" class="field-help">仅用于学校身份认证，验证码 10 分钟内有效。</p>
           </div>
         </div>
 
-        <div x-show="step >= 2" x-cloak class="mt-4">
-          <label for="login-code" class="text-xs font-medium text-muted">验证码</label>
-          <input id="login-code" name="code" type="text" x-model="code" placeholder="6 位验证码" maxlength="6"
+        <div x-show="step >= 2" x-cloak class="form-field mt-4">
+          <label for="login-code" class="field-label">验证码</label>
+          <input id="login-code" name="code" type="text" x-model="code" placeholder="6 位数字验证码" maxlength="6"
                  pattern="[0-9]{6}" inputmode="numeric" autocomplete="one-time-code"
-                 :required="step >= 2" :disabled="loading" aria-describedby="login-error" class="input-base mt-1">
-          <button type="button" @click="sendCode()" :disabled="loading || cooldown > 0"
-                  class="mt-2 text-xs text-muted transition-colors hover:text-brand-700 disabled:opacity-50">
-            <span x-text="cooldown > 0 ? '没收到？' + cooldown + 's 后可重发' : '没收到验证码？重新发送'"></span>
-          </button>
+                 :required="step >= 2" :disabled="loading" aria-describedby="login-error" class="input-base font-mono">
+          <div>
+            <button type="button" @click="sendCode()" :disabled="loading || cooldown > 0"
+                    class="mt-1 text-xs font-medium text-brand transition-opacity hover:underline disabled:opacity-50">
+              <span x-text="cooldown > 0 ? '没收到？' + cooldown + 's 后可重发' : '没收到验证码？重新发送'"></span>
+            </button>
+          </div>
         </div>
 
-        <fieldset x-show="step === 3" x-cloak class="mt-4 space-y-4 rounded-lg border border-brand-100 bg-brand-50/40 p-4">
-          <legend class="px-1 text-sm font-medium text-primary">首次登录，请补全资料建档</legend>
-          <div>
-            <label for="login-real-name" class="text-xs font-medium text-muted">真实姓名</label>
+        <fieldset x-show="step === 3" x-cloak
+                  class="mt-5 space-y-4 rounded-2xl border border-brand-border bg-brand-soft p-4">
+          <legend class="px-2 text-sm font-semibold text-primary">首次登录，请补全资料建档</legend>
+
+          <div class="form-field">
+            <label for="login-real-name" class="field-label">真实姓名</label>
             <input id="login-real-name" name="real_name" type="text" x-model="real_name" :required="step === 3"
                    :disabled="loading" aria-describedby="login-real-name-help login-error"
-                   placeholder="仅认证核验用" class="input-base mt-1 !bg-white">
-            <p id="login-real-name-help" class="mt-1 text-xs text-muted">真实姓名不会在社区公开。</p>
+                   placeholder="仅认证核验用" class="input-base">
+            <p id="login-real-name-help" class="field-help">真实姓名仅用于校内身份核验，不会在社区公开。</p>
           </div>
-          <div>
-            <label for="login-nickname" class="text-xs font-medium text-muted">昵称</label>
+
+          <div class="form-field">
+            <label for="login-nickname" class="field-label">昵称</label>
             <input id="login-nickname" name="nickname" type="text" x-model="nickname" :required="step === 3"
                    :disabled="loading" aria-describedby="login-error" placeholder="社区内展示的唯一昵称"
-                   class="input-base mt-1 !bg-white">
+                   class="input-base">
           </div>
-          <div>
-            <label for="login-grade" class="text-xs font-medium text-muted">年级（选填）</label>
-            <input id="login-grade" name="grade" type="text" x-model="grade" :disabled="loading"
-                   placeholder="如 2023级" class="input-base mt-1 !bg-white">
-          </div>
-          <div>
-            <label for="login-major" class="text-xs font-medium text-muted">专业（选填）</label>
-            <select id="login-major" name="major_id" x-model="major_id" :disabled="loading"
-                    class="input-base mt-1 !bg-white">
-              <option value="">选择专业（选填）</option>
-              <template x-for="m in majors" :key="m.id">
-                <option :value="m.id" x-text="m.name"></option>
-              </template>
-            </select>
+
+          <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div class="form-field">
+              <label for="login-grade" class="field-label">年级（选填）</label>
+              <input id="login-grade" name="grade" type="text" x-model="grade" :disabled="loading"
+                     placeholder="如 2023级" class="input-base">
+            </div>
+
+            <div class="form-field">
+              <label for="login-major" class="field-label">专业（选填）</label>
+              <select id="login-major" name="major_id" x-model="major_id" :disabled="loading" class="input-base">
+                <option value="">选择专业（选填）</option>
+                <template x-for="m in majors" :key="m.id">
+                  <option :value="m.id" x-text="m.name"></option>
+                </template>
+              </select>
+            </div>
           </div>
         </fieldset>
 
         <button type="submit" :disabled="loading || (step === 1 && cooldown > 0)" :aria-busy="loading"
-                :class="{'btn-loading': loading}" class="btn btn-primary mt-5 w-full !py-2.5">
+                :class="{'btn-loading': loading}" class="btn btn-primary mt-6 w-full">
           <span x-text="loading ? (step === 1 ? '发送中…' : '验证中…') : (step === 1 ? (cooldown > 0 ? '重新发送（' + cooldown + 's）' : '发送验证码') : (step === 3 ? '建档并登录' : '登录'))">发送验证码</span>
         </button>
+
         <button type="button" x-show="step >= 2" x-cloak @click="reset()" :disabled="loading"
-                class="mt-2 w-full text-xs text-muted transition-colors hover:text-brand-700">重新填写学号 / 邮箱</button>
+                class="btn btn-ghost btn-sm mt-2.5 w-full">重新填写学号 / 邮箱</button>
       </form>
     </div>
   </div>

@@ -1,0 +1,28 @@
+{# 知屿 KnowIsle v1.5 品牌视觉宏：「群岛连结 · 知识图谱」（方案 B）
+   严禁使用内联样式属性或重复 <defs> id，确保同页多处渲染（顶栏/页脚/登录页）严格零 ID 冲突。 #}
+{% macro brand_mark(cls='h-8 w-8') %}
+<svg class="{{ cls }}" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+  <rect x="4" y="4" width="56" height="56" rx="16" fill="#047857"/>
+  <rect x="4" y="4" width="56" height="56" rx="16" stroke="#34d399" stroke-opacity="0.45" stroke-width="1.5"/>
+  <path d="M8 20C20 12 42 12 56 22V8C56 5.79 54.21 4 52 4H12C9.79 4 8 5.79 8 8V20Z" fill="#065f46" fill-opacity="0.45"/>
+  <path class="brand-arc" d="M18 44C20 30 34 22 46 18" stroke="#6ee7b7" stroke-width="2.5" stroke-linecap="round"/>
+  <path class="brand-arc" d="M18 44C26 49 38 47 45 36" stroke="#a7f3d0" stroke-opacity="0.72" stroke-width="2" stroke-linecap="round"/>
+  <path d="M13 44L18 36L25 40L21 49L14 48Z" fill="#34d399"/>
+  <path d="M18 36L25 40L24 44L17 41Z" fill="#a7f3d0" fill-opacity="0.85"/>
+  <path d="M26 30L37 22L46 31L40 42L27 40Z" fill="#ffffff" fill-opacity="0.96"/>
+  <path d="M26 30L37 22L38 31L27 40Z" fill="#d1fae5"/>
+  <path d="M40 16L48 13L51 20L45 24Z" fill="#6ee7b7"/>
+  <circle cx="46" cy="17" r="4.2" fill="#f5b74f"/>
+  <circle cx="46" cy="17" r="1.9" fill="#fef6e4"/>
+</svg>
+{% endmacro %}
+
+{% macro brand_lockup(compact=false) %}
+<span class="brand-lockup group">
+  {{ brand_mark('h-7 w-7 shrink-0' if compact else 'h-9 w-9 shrink-0') }}
+  <span class="flex flex-col leading-none">
+    <span class="{{ 'text-base' if compact else 'text-lg' }} font-extrabold tracking-tight text-primary">知屿</span>
+    <span class="mt-0.5 text-[10px] font-bold uppercase tracking-[0.18em] text-brand">KNOWISLE</span>
+  </span>
+</span>
+{% endmacro %}

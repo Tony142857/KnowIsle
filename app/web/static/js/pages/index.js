@@ -1,75 +1,75 @@
-/* 首页交互（§13，v1.1 重设计）：
- * - homeFeed：动态流 GET /api/feed → {new_resources: [...], hot_posts: [...]}
- *   匿名调用同样返回 200（new_resources 恒为空），两种登录态共用一条加载路径；
- *   列表时间统一走 ZY.relTime 相对格式（components.js）。
- * - countUp：Hero 平台统计数字滚动动画。进入视口（IntersectionObserver）触发一次，
- *   easeOutCubic 缓动；prefers-reduced-motion 或不支持 IO 时直接显示终值。
+/* 知屿 KnowIsle v1.5 首页交互：
+ * - homeFeed：动态流 GET /api/feed → {new_resources, hot_posts, hot_fallback}
+ *   支持 7 天热门回落为「社区精选」语义标签；列表时间统一走 ZY.relTime。
+ * - heroShowcase：Hero 右侧知识群岛视窗交互切换（RAG 溯源 / 公式解析 / 智能自测）
+ *   与引用序号高亮演示。
+ * - 首屏入场交错编排通过 ZY.motion.hero() 在 DOMContentLoaded 后按需加载 GSAP。
  *
- * 加载时序：与 pages/login.js 相同——本文件以非 defer 方式在 head 解析期执行，
- * 早于 defer 的 Alpine 启动，经 alpine:init 注册组件。
+ * 加载时序：非 defer 同步脚本，早于 defer 的 Alpine 启动前完成组件注册。
  */
-document.addEventListener('alpine:init', function () {
+(function () {
   'use strict';
 
-  Alpine.data('homeFeed', function () {
-    return {
-      loading: true, error: '',
-      newResources: [], hotPosts: [],
-      rel(iso) {
-        return window.ZY && ZY.relTime ? ZY.relTime(iso) : (iso || '').slice(0, 10);
-      },
-      async init() {
-        this.loading = true; this.error = '';
-        try {
-          const data = await ZY.api.get('/api/feed');
-          this.newResources = data.new_resources || [];
-          this.hotPosts = data.hot_posts || [];
-          this.$nextTick(() => { if (window.ZY.motion) ZY.motion.update(this.$el); });
-        } catch (e) { this.error = e.message || '动态加载失败'; }
-        finally { this.loading = false; }
-      },
-    };
+  document.addEventListener('alpine:init', function () {
+    Alpine.data('homeFeed', function () {
+      return {
+        loading: true,
+        error: '',
+        newResources: [],
+        hotPosts: [],
+        hotFallback: false,
+        rel(iso) {
+          return window.ZY && ZY.relTime ? ZY.relTime(iso) : (iso || '').slice(0, 10);
+        },
+        async init() {
+          this.loading = true;
+          this.error = '';
+          try {
+            const data = await ZY.api.get('/api/feed');
+            this.newResources = data.new_resources || [];
+            this.hotPosts = data.hot_posts || [];
+            this.hotFallback = Boolean(data.hot_fallback);
+            this.$nextTick(() => {
+              if (window.ZY && window.ZY.motion) window.ZY.motion.update(this.$el);
+            });
+          } catch (e) {
+            this.error = e.message || '动态加载失败';
+          } finally {
+            this.loading = false;
+          }
+        },
+      };
+    });
+
+    Alpine.data('heroShowcase', function () {
+      return {
+        tab: 'rag',
+        selectedCite: 1,
+        setTab(name) {
+          if (this.tab === name) return;
+          this.tab = name;
+          this.$nextTick(() => {
+            if (window.ZY && window.ZY.motion && this.$refs && this.$refs.panel) {
+              window.ZY.motion.tabs(this.$refs.panel);
+            }
+          });
+        },
+        focusCite(idx) {
+          this.selectedCite = idx;
+        },
+      };
+    });
   });
 
-  Alpine.data('countUp', function (target) {
-    return {
-      target: Math.max(0, parseInt(target, 10) || 0),
-      display: 0,
-      _started: false,
-      init() {
-        var reduced = window.matchMedia &&
-          window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        if (reduced || typeof IntersectionObserver === 'undefined') {
-          this.display = this.target;
-          return;
-        }
-        var self = this;
-        var io = new IntersectionObserver(function (entries) {
-          for (var i = 0; i < entries.length; i++) {
-            if (entries[i].isIntersecting) {
-              io.disconnect();
-              self._run();
-              break;
-            }
-          }
-        }, {threshold: 0.35});
-        io.observe(this.$el);
-      },
-      _run() {
-        if (this._started) return;
-        this._started = true;
-        var self = this;
-        var start = null;
-        var DURATION = 250;
-        function step(ts) {
-          if (start === null) start = ts;
-          var p = Math.min(1, (ts - start) / DURATION);
-          var eased = 1 - Math.pow(1 - p, 3); // easeOutCubic
-          self.display = Math.round(self.target * eased);
-          if (p < 1) requestAnimationFrame(step);
-        }
-        requestAnimationFrame(step);
-      },
-    };
-  });
-});
+  function startHeroMotion() {
+    if (!window.ZY || !window.ZY.motion || !window.ZY.motion.hero) return;
+    var stage = document.getElementById('hero-stage');
+    if (stage) window.ZY.motion.hero(stage);
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', startHeroMotion);
+  } else {
+    startHeroMotion();
+  }
+})();

@@ -1,7 +1,27 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="知屿">
-  <rect width="64" height="64" rx="15" fill="#047857"/>
-  <path d="M32 17c-4.5-3.2-9.8-4.2-16-4.2v24.4c6.2 0 11.5 1 16 4.2 4.5-3.2 9.8-4.2 16-4.2V12.8c-6.2 0-11.5 1-16 4.2z" fill="#ffffff"/>
-  <path d="M32 17v24.4" stroke="#047857" stroke-width="2" fill="none"/>
-  <path d="M20 20c3.4 0 6.6.6 9.4 2.1M20 25c3.4 0 6.6.6 9.4 2.1M20 30c3.4 0 6.6.6 9.4 2.1M44 20c-3.4 0-6.6.6-9.4 2.1M44 25c-3.4 0-6.6.6-9.4 2.1M44 30c-3.4 0-6.6.6-9.4 2.1" stroke="#a7f3d0" stroke-width="1.6" fill="none" stroke-linecap="round"/>
-  <path d="M10 49c3.5-2.6 7-2.6 10.5 0s7 2.6 10.5 0 7-2.6 10.5 0 7 2.6 10.5 0" stroke="#d1fae5" stroke-width="3" fill="none" stroke-linecap="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="知屿 KnowIsle">
+  <rect width="64" height="64" rx="16" fill="#047857"/>
+  <path d="M64 20V48A16 16 0 0 1 48 64H16L64 20Z" fill="#064e3b" fill-opacity="0.72"/>
+  <rect x="1.5" y="1.5" width="61" height="61" rx="14.5" fill="none" stroke="#6ee7b7" stroke-opacity="0.34" stroke-width="1.2"/>
+
+  <!-- 双条知识连结光弧 -->
+  <path d="M16 45C19 29 31 19 48 18" fill="none" stroke="#ecfdf5" stroke-width="2.5" stroke-linecap="round"/>
+  <path d="M18 47C31 47 41 38 48 21" fill="none" stroke="#a7f3d0" stroke-opacity="0.78" stroke-width="1.8" stroke-linecap="round" stroke-dasharray="3.5 3.5"/>
+
+  <!-- 主知识岛（中央几何双切面） -->
+  <path d="M22 41L33 29L44 41L33 45.5Z" fill="#6ee7b7"/>
+  <path d="M22 41L33 29V45.5Z" fill="#ecfdf5"/>
+  <path d="M33 29L44 41L33 45.5Z" fill="#34d399"/>
+
+  <!-- 左下个人知识次岛 -->
+  <path d="M10.5 47L17 39.5L23.5 47L17 50Z" fill="#6ee7b7"/>
+  <path d="M10.5 47L17 39.5V50Z" fill="#d1fae5"/>
+
+  <!-- 右上社区星岛 -->
+  <path d="M43 21.5L48.5 14.5L54 21.5L48.5 24Z" fill="#a7f3d0"/>
+  <path d="M43 21.5L48.5 14.5V24Z" fill="#ecfdf5"/>
+
+  <!-- 暖金溯源星芒锚点 -->
+  <circle cx="32" cy="22" r="4.8" fill="#f5b74f" fill-opacity="0.32"/>
+  <circle cx="32" cy="22" r="2.7" fill="#f5b74f"/>
+  <circle cx="32" cy="22" r="1.2" fill="#fef3c7"/>
 </svg>

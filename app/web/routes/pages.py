@@ -454,7 +454,7 @@ async def library_review(
         return resp
     return templates.TemplateResponse(
         request, "library_review.html",
-        _ctx(user, active="library", course_id=course_id),
+        _ctx(user, active="review_tools", course_id=course_id),
     )
 
 

@@ -26,10 +26,10 @@
     if (u.avatar_url) {
       const img = document.createElement('img');
       img.src = u.avatar_url; img.alt = '';
-      img.className = 'w-5 h-5 rounded-full object-cover';
+      img.className = 'w-6 h-6 rounded-full object-cover avatar-ring';
       avatar.replaceWith(img);
     } else {
-      avatar.className = 'w-5 h-5 rounded-full bg-brand-100 text-brand-700 flex items-center justify-center text-[10px] font-medium';
+      avatar.className = 'flex h-6 w-6 items-center justify-center rounded-full border border-brand-border bg-brand-soft text-[10px] font-semibold text-brand-text';
       avatar.textContent = (u.nickname || '我').slice(0, 1);
     }
     node.querySelector('[data-slot="nickname"]').textContent = u.nickname || '我';
@@ -121,7 +121,7 @@
         if (pd.board === 'bounty') pd.settled = true;
         this.canAccept = pd.board === 'qa' && this.initiallyAcceptable && detail.commentId !== commentId;
         if (detail.commentId !== commentId) {
-          this.$root.classList.remove('border-brand-300', 'ring-1', 'ring-brand-200');
+          this.$root.classList.remove('border-brand-border', 'ring-1', 'ring-brand-border');
           const badge = this.$root.querySelector(':scope > .comment-head [data-slot="accepted-badge"]');
           if (badge) badge.hidden = true;
         }
@@ -167,7 +167,7 @@
         try {
           const data = await ZY.api.post('/api/posts/comments/' + commentId + '/accept', {});
           // 局部标记本卡：brand 边框 + 已采纳徽章；广播事件让其余评论隐藏采纳按钮、帖头亮徽章
-          this.$root.classList.add('border-brand-300', 'ring-1', 'ring-brand-200');
+          this.$root.classList.add('border-brand-border', 'ring-1', 'ring-brand-border');
           const badge = this.$root.querySelector(':scope > .comment-head [data-slot="accepted-badge"]');
           if (badge) badge.hidden = false;
           window.dispatchEvent(new CustomEvent('zy:accepted', {detail: {commentId: commentId}}));
@@ -183,16 +183,15 @@
   function aiCardHeader(title, palette) {
     // palette: 'brand'（问答首答）| 'accent'（经验摘要）
     const head = document.createElement('div');
-    head.className = 'flex items-center gap-2';
+    head.className = 'flex flex-wrap items-center gap-2';
     const badge = document.createElement('span');
-    badge.className = 'rounded px-1.5 py-0.5 text-[10px] font-semibold tracking-wide text-white ' +
-      (palette === 'accent' ? 'bg-accent-500' : 'bg-brand-600');
+    badge.className = 'badge ' + (palette === 'accent' ? 'badge-accent' : 'badge-brand');
     badge.textContent = 'AI';
     const h = document.createElement('h2');
-    h.className = 'text-sm font-semibold ' + (palette === 'accent' ? 'text-accent-800' : 'text-brand-800');
+    h.className = 'text-sm font-semibold text-primary';
     h.textContent = title;
     const note = document.createElement('span');
-    note.className = 'rounded px-2 py-0.5 text-xs bg-accent-100 text-accent-700';
+    note.className = 'badge ' + (palette === 'accent' ? 'badge-slate' : 'badge-accent');
     note.textContent = 'AI 生成，仅供参考';
     head.append(badge, h, note);
     return head;
@@ -200,29 +199,35 @@
 
   function renderCitationsGrid(root, citations) {
     const wrap = document.createElement('div');
-    wrap.className = 'mt-4 border-t border-brand-100 pt-3';
+    wrap.className = 'mt-5 border-t border-brand-border pt-4';
     const label = document.createElement('p');
-    label.className = 'text-xs font-medium text-muted';
+    label.className = 'text-xs font-semibold text-secondary';
     label.textContent = '引用来源';
     const grid = document.createElement('div');
-    grid.className = 'mt-2 grid gap-2 sm:grid-cols-2';
-    for (const c of citations) {
+    grid.className = 'mt-2.5 grid gap-2.5 sm:grid-cols-2';
+    citations.forEach((c, idx) => {
       const a = document.createElement('a');
       a.href = '/documents/' + c.document_id + '/source#' + c.chunk_id;
-      a.className = 'block rounded-lg border border-brand-100 bg-white/80 p-3 text-xs card-hover';
+      a.className = 'cite-card block p-3.5 text-xs';
+      const head = document.createElement('div');
+      head.className = 'flex items-center gap-2';
+      const num = document.createElement('span');
+      num.className = 'cite-index-badge';
+      num.textContent = String(idx + 1);
       const id = document.createElement('span');
       id.className = 'font-mono text-muted';
       id.textContent = c.chunk_id;
+      head.append(num, id);
       const loc = document.createElement('p');
-      loc.className = 'mt-1 text-secondary';
+      loc.className = 'mt-1.5 font-medium text-secondary';
       loc.textContent = (c.chapter || '') + (c.section ? ' · ' + c.section : '') +
         (c.page_num !== null && c.page_num !== undefined ? ' · 第 ' + c.page_num + ' 页' : '');
       const up = document.createElement('p');
       up.className = 'mt-0.5 text-muted';
       up.textContent = '资料由 ' + (c.uploader || '') + ' 上传';
-      a.append(id, loc, up);
+      a.append(head, loc, up);
       grid.appendChild(a);
-    }
+    });
     wrap.append(label, grid);
     root.appendChild(wrap);
   }
@@ -230,7 +235,7 @@
   // AI 首答终态：done 渲染正文 + 引用网格（[chunk_id] 转为溯源链接，与 SSR ai_segments 同构）；
   // failed 换失败文案卡
   function renderAiResult(root, data) {
-    root.className = 'mt-6 rounded-card border border-brand-200 bg-brand-50/50 p-6 shadow-card';
+    root.className = 'mt-6 ai-card-brand p-6 animate-fade-up';
     root.textContent = '';
     root.appendChild(aiCardHeader('AI 助教首答', 'brand'));
     let md = data.ai_first_answer || '';
@@ -239,7 +244,7 @@
         .join('[\\[' + c.chunk_id + '\\]](/documents/' + c.document_id + '/source#' + c.chunk_id + ')');
     }
     const body = document.createElement('div');
-    body.className = 'md-body mt-3 text-sm text-primary';
+    body.className = 'md-body mt-3.5 text-sm leading-7 text-primary';
     root.appendChild(body);
     ZY.md.renderInto(body, md);
     if (window.ZY.motion) ZY.motion.update(root);
@@ -247,11 +252,11 @@
   }
 
   function renderSummaryResult(root, data) {
-    root.className = 'mt-6 rounded-card border border-accent-200 bg-accent-50/50 p-6 shadow-card';
+    root.className = 'mt-6 ai-card-accent p-6 animate-fade-up';
     root.textContent = '';
     root.appendChild(aiCardHeader('AI 摘要', 'accent'));
     const body = document.createElement('div');
-    body.className = 'md-body mt-3 text-sm text-primary';
+    body.className = 'md-body mt-3.5 text-sm leading-7 text-primary';
     root.appendChild(body);
     ZY.md.renderInto(body, data.ai_summary);
     if (window.ZY.motion) ZY.motion.update(root);

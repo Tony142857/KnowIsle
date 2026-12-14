@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" role="img" aria-label="书页浪屿">
+  <defs>
+    <linearGradient id="a5-bg" x1="0" y1="0" x2="96" y2="96" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#e0f2fe"/>
+      <stop offset="100%" stop-color="#d1fae5"/>
+    </linearGradient>
+  </defs>
+  <rect width="96" height="96" rx="28" fill="url(#a5-bg)"/>
+  <path d="M20 34C30 30 40 32 48 38C56 32 66 30 76 34V62C66 58 56 60 48 66C40 60 30 58 20 62Z" fill="#ffffff" stroke="#057a55" stroke-width="2.5" stroke-linejoin="round"/>
+  <path d="M48 38V66" stroke="#057a55" stroke-width="2.5" stroke-linecap="round"/>
+  <path d="M27 44C33 43 39 44 43 47M53 47C57 44 63 43 69 44" stroke="#34d399" stroke-width="2.5" stroke-linecap="round"/>
+  <path d="M18 74C28 69 38 69 48 74C58 79 68 79 78 74" fill="none" stroke="#1d5f85" stroke-width="3.2" stroke-linecap="round"/>
+</svg>

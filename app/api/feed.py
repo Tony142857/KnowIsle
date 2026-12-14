@@ -25,6 +25,7 @@ router = APIRouter(prefix="/feed", tags=["feed"])
 
 FEED_SIZE = 10
 HOT_WINDOW_DAYS = 7
+HOT_FALLBACK_WINDOW_DAYS = 365
 HOT_CANDIDATES = 50
 
 # 板块展示名（与 pages.BOARDS 同源；API 层不反向依赖页面层，故单独声明）
@@ -76,19 +77,31 @@ async def _new_resources(db: AsyncSession, user: User) -> list[dict]:
     ]
 
 
-async def _hot_posts(db: AsyncSession) -> list[dict]:
-    """近 7 天热帖：候选 + 评论数/投票分 IN 批量聚合（消 N+1，同板块列表页写法）。"""
-    cutoff = datetime.now(UTC) - timedelta(days=HOT_WINDOW_DAYS)
-    posts = (
-        await db.execute(
-            select(Post)
-            .where(Post.status.in_(["normal", "featured"]), Post.created_at >= cutoff)
-            .order_by(Post.created_at.desc())
-            .limit(HOT_CANDIDATES)
+async def _query_post_candidates(db: AsyncSession, window_days: int) -> list[Post]:
+    cutoff = datetime.now(UTC) - timedelta(days=window_days)
+    return list(
+        (
+            await db.execute(
+                select(Post)
+                .where(Post.status.in_(["normal", "featured"]), Post.created_at >= cutoff)
+                .order_by(Post.created_at.desc())
+                .limit(HOT_CANDIDATES)
+            )
         )
-    ).scalars().all()
+        .scalars()
+        .all()
+    )
+
+
+async def _hot_posts(db: AsyncSession) -> tuple[list[dict], bool]:
+    """近 7 天热帖（为空回退 365 天全站高分帖）：批量聚合评论数与投票分。"""
+    posts = await _query_post_candidates(db, HOT_WINDOW_DAYS)
+    hot_fallback = False
     if not posts:
-        return []
+        posts = await _query_post_candidates(db, HOT_FALLBACK_WINDOW_DAYS)
+        hot_fallback = bool(posts)
+    if not posts:
+        return [], False
     post_ids = [p.id for p in posts]
     comment_counts = dict(
         (
@@ -113,7 +126,7 @@ async def _hot_posts(db: AsyncSession) -> list[dict]:
         key=lambda p: (scores.get(p.id, 0) or 0, p.created_at),
         reverse=True,
     )[:FEED_SIZE]
-    return [
+    items = [
         {
             "id": p.id,
             "title": p.title,
@@ -126,6 +139,7 @@ async def _hot_posts(db: AsyncSession) -> list[dict]:
         }
         for p in ranked
     ]
+    return items, hot_fallback
 
 
 @router.get("")
@@ -133,6 +147,11 @@ async def get_feed(
     user: Annotated[User | None, Depends(get_current_user_optional)],
     db: Annotated[AsyncSession, Depends(get_db)],
 ):
-    """首页动态流：登录用户返回「关注课程新资料 + 全站热帖」，匿名仅返回热帖。"""
+    """首页动态流：登录用户返回「关注课程新资料 + 热帖」，匿名仅返回热帖。"""
     new_resources = await _new_resources(db, user) if user is not None else []
-    return {"new_resources": new_resources, "hot_posts": await _hot_posts(db)}
+    hot_posts, hot_fallback = await _hot_posts(db)
+    return {
+        "new_resources": new_resources,
+        "hot_posts": hot_posts,
+        "hot_fallback": hot_fallback,
+    }

@@ -1,8 +1,8 @@
-# PyInstaller Windows 版本资源（知屿 KnowIsle 桌面客户端 v1.4.0）
+# PyInstaller Windows 版本资源（知屿 KnowIsle 桌面客户端 v1.5.0）
 VSVersionInfo(
   ffi=FixedFileInfo(
-    filevers=(1, 4, 0, 0),
-    prodvers=(1, 4, 0, 0),
+    filevers=(1, 5, 0, 0),
+    prodvers=(1, 5, 0, 0),
     mask=0x3f,
     flags=0x0,
     OS=0x40004,
@@ -18,12 +18,12 @@ VSVersionInfo(
           [
             StringStruct("CompanyName", "KnowIsle Team"),
             StringStruct("FileDescription", "知屿 KnowIsle 桌面客户端"),
-            StringStruct("FileVersion", "1.4.0"),
+            StringStruct("FileVersion", "1.5.0"),
             StringStruct("InternalName", "知屿"),
             StringStruct("LegalCopyright", "MIT License"),
             StringStruct("OriginalFilename", "知屿.exe"),
             StringStruct("ProductName", "知屿 KnowIsle"),
-            StringStruct("ProductVersion", "1.4.0"),
+            StringStruct("ProductVersion", "1.5.0"),
           ],
         )
       ]

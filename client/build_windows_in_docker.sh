@@ -7,12 +7,12 @@
 #   bash client/build_windows_in_docker.sh
 #
 # 产物：client/dist/知屿/知屿.exe、client/dist/知屿/settings.json、
-#       client/dist/知屿-1.4.0-win64.zip
+#       client/dist/知屿-1.5.0-win64.zip
 
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-IMAGE="${KNOWISLE_IMAGE:-knowisle-app:1.4.0}"
+IMAGE="${KNOWISLE_IMAGE:-knowisle-app:1.5.0}"
 CONTAINER="${KNOWISLE_BUILD_CONTAINER:-knowisle-winbuild}"
 WINPY=/opt/winpy
 WINEPREFIX=/opt/wineprefix
@@ -49,15 +49,20 @@ docker exec "$CONTAINER" sh -c "mkdir -p $WINPY && cd $WINPY && \
   WINEDEBUG=-all WINEPREFIX=$WINEPREFIX $WINE '$WINEPY_Z' get-pip.py \
     --no-warn-script-location && \
   WINEDEBUG=-all WINEPREFIX=$WINEPREFIX $WINE '$WINEPY_Z' -m pip install \
-    --no-warn-script-location pyinstaller==6.22.3 pywebview==6.2.1"
+    --no-warn-script-location setuptools wheel && \
+  WINEDEBUG=-all WINEPREFIX=$WINEPREFIX $WINE '$WINEPY_Z' -m pip install \
+    --no-warn-script-location --no-build-isolation pyinstaller==6.22.3 pywebview==6.2.1"
 
 echo "[3/4] PyInstaller 构建"
 docker exec "$CONTAINER" sh -c "cd /srv/knowisle/client && \
   WINEDEBUG=-all WINEPREFIX=$WINEPREFIX $WINE '$WINEPY_Z' -m PyInstaller \
-    --noconfirm --clean --distpath dist --workpath build zhiyu.spec"
+    --noconfirm --clean --distpath dist --workpath /tmp/zhiyu-build zhiyu.spec && \
+  rm -rf /srv/knowisle/client/build"
 
 echo "[4/4] 自检并打包 zip"
 docker exec "$CONTAINER" sh -c "cd /srv/knowisle/client/dist/知屿 && \
+  WINEDEBUG=-all WINEPREFIX=$WINEPREFIX $WINE \
+  'Z:\\srv\\knowisle\\client\\dist\\知屿\\知屿.exe' --version && \
   WINEDEBUG=-all WINEPREFIX=$WINEPREFIX $WINE \
   'Z:\\srv\\knowisle\\client\\dist\\知屿\\知屿.exe' --check"
 docker exec -i "$CONTAINER" python - <<'PY'
@@ -66,7 +71,7 @@ import zipfile
 
 root = "/srv/knowisle/client/dist"
 src = os.path.join(root, "知屿")
-out = os.path.join(root, "知屿-1.4.0-win64.zip")
+out = os.path.join(root, "知屿-1.5.0-win64.zip")
 with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as zf:
     for dirpath, _dirnames, filenames in os.walk(src):
         for filename in filenames:

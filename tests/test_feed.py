@@ -19,10 +19,15 @@ from .fakestack import (
 USER = make_user(1)
 
 
-def _hot_results(posts, comment_rows=(), vote_rows=()):
-    """热帖查询链的结果队列：无候选帖子时不产生聚合查询。"""
+def _hot_results(posts, comment_rows=(), vote_rows=(), fallback_posts=None):
+    """热帖查询链的结果队列：7 天为空时入队 365 天回退查询。"""
     results = [FakeResult(rows=posts)]
     if posts:
+        results += [FakeResult(rows=comment_rows), FakeResult(rows=vote_rows)]
+        return results
+    fallback = list(fallback_posts or [])
+    results.append(FakeResult(rows=fallback))
+    if fallback:
         results += [FakeResult(rows=comment_rows), FakeResult(rows=vote_rows)]
     return results
 
@@ -36,6 +41,7 @@ def test_feed_anonymous_returns_only_hot_posts():
     assert resp.status_code == 200
     data = resp.json()
     assert data["new_resources"] == []
+    assert data["hot_fallback"] is False
     assert len(data["hot_posts"]) == 1
     item = data["hot_posts"][0]
     assert item["title"] == "测试帖子"
@@ -67,6 +73,7 @@ def test_feed_logged_in_with_followed_course_resources():
     with http_client(session, USER) as client:
         data = client.get("/api/feed").json()
     assert data["hot_posts"] == []
+    assert data["hot_fallback"] is False
     assert len(data["new_resources"]) == 1
     item = data["new_resources"][0]
     assert item["title"] == "操作系统笔记"
@@ -113,3 +120,31 @@ def test_feed_resources_only_include_public_active_courses():
     resource_query = session.statements[1]
     assert "courses.scope = " in resource_query
     assert "courses.status = " in resource_query
+
+
+def test_feed_hot_posts_fallback_to_365_days():
+    old_post = make_post(101, title="历史热帖", created_at=NOW - timedelta(days=45))
+    higher_post = make_post(102, title="半年精选", created_at=NOW - timedelta(days=90))
+    session = FakeSession(
+        results=_hot_results(
+            [],
+            comment_rows=[(101, 2), (102, 4)],
+            vote_rows=[(101, 1), (102, 8)],
+            fallback_posts=[old_post, higher_post],
+        )
+    )
+    with http_client(session) as client:
+        data = client.get("/api/feed").json()
+    assert data["hot_fallback"] is True
+    assert [p["id"] for p in data["hot_posts"]] == [102, 101]
+    assert data["hot_posts"][0]["score"] == 8
+    assert data["hot_posts"][0]["comment_count"] == 4
+
+
+def test_feed_hot_posts_both_windows_empty():
+    session = FakeSession(results=_hot_results([]))
+    with http_client(session) as client:
+        data = client.get("/api/feed").json()
+    assert data["new_resources"] == []
+    assert data["hot_posts"] == []
+    assert data["hot_fallback"] is False

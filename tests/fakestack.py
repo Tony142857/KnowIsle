@@ -37,11 +37,12 @@ class FakeScalars:
 
 
 class FakeResult:
-    """模拟 SQLAlchemy Result：rows 供 all/first/one/scalars，scalar 供 scalar_one*。"""
+    """模拟 SQLAlchemy Result：rows 供 all/first/one/scalars，scalar 供 scalar_one*，rowcount 供 delete。"""
 
-    def __init__(self, rows=None, scalar=None):
+    def __init__(self, rows=None, scalar=None, rowcount=0):
         self._rows = list(rows or [])
         self._scalar = scalar
+        self.rowcount = rowcount
 
     def all(self):
         return list(self._rows)
@@ -218,11 +219,15 @@ class FakeArqPool:
 
 
 class FakeObjectStore:
-    """对象存储替身：key -> bytes 字典；put_object 记录调用。"""
+    """对象存储替身：key -> bytes 字典；put_object / delete_object 记录调用。"""
 
     def __init__(self, objects=None):
         self.objects = dict(objects or {})
         self.put_calls = []
+        self.delete_calls = []
+
+    async def ensure_bucket(self):
+        pass
 
     async def get_object(self, key):
         return self.objects[key]
@@ -230,6 +235,10 @@ class FakeObjectStore:
     async def put_object(self, data, key, content_type="application/octet-stream"):
         self.put_calls.append((key, content_type))
         self.objects[key] = data
+
+    async def delete_object(self, key):
+        self.delete_calls.append(key)
+        self.objects.pop(key, None)
 
     async def object_size(self, key):
         data = self.objects.get(key)
@@ -252,16 +261,21 @@ class FakeEmbedding:
 
 
 class FakeVectorStore:
-    """向量库替身：collection 以名字代身，upsert 记录调用。"""
+    """向量库替身：collection 以名字代身，upsert / delete 记录调用。"""
 
     def __init__(self):
         self.upserts = []
+        self.deletes = []
 
     async def get_or_create_collection(self, name):
         return name
 
     async def upsert(self, collection, **kwargs):
         self.upserts.append((collection, kwargs))
+
+    async def delete(self, collection, ids):
+        if ids:
+            self.deletes.append((collection, list(ids)))
 
 
 class FakeLLM:

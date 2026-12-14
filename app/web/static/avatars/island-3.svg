@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" role="img" aria-label="暖沙灯塔湾">
+  <defs>
+    <linearGradient id="a3-bg" x1="0" y1="0" x2="96" y2="96" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#fef6e4"/>
+      <stop offset="100%" stop-color="#f8d78b"/>
+    </linearGradient>
+  </defs>
+  <rect width="96" height="96" rx="28" fill="url(#a3-bg)"/>
+  <path d="M48 30L84 20V40Z" fill="#fde68a" fill-opacity="0.65"/>
+  <path d="M24 68C32 54 64 54 72 68Z" fill="#057a55"/>
+  <path d="M41 58L44 31H52L55 58Z" fill="#ffffff"/>
+  <path d="M42.5 44H53.5" stroke="#c27803" stroke-width="4"/>
+  <rect x="44" y="25" width="8" height="6" rx="2" fill="#c27803"/>
+  <circle cx="48" cy="28" r="2" fill="#fef3c7"/>
+  <path d="M18 75C30 70 42 70 48 75C54 80 66 80 78 75" fill="none" stroke="#a3541e" stroke-opacity="0.55" stroke-width="3" stroke-linecap="round"/>
+</svg>

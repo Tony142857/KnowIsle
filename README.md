@@ -1,12 +1,28 @@
 # 知屿 KnowIsle · 智能课程知识社区
 
 > 以学生社区为驱动、以结构化 RAG-AI 为学习引擎的大学课程知识平台。
-> 详细设计见《知屿-智能课程知识社区-项目文档.md》（v3.11.3）。
+> 详细设计见《知屿-智能课程知识社区-项目文档.md》（v3.12.0）。
 > 进度跟踪见 [docs/开发进度与目标.md](docs/开发进度与目标.md)（每迭代更新）。
 
-技术栈：FastAPI + Jinja2/Alpine.js/HTMX/Tailwind · PostgreSQL 16 · Redis 7 · SeaweedFS（S3） · Chroma · ARQ · Docker Compose
+技术栈：FastAPI + Jinja2/HTMX/Alpine.js + Tailwind CSS 3（Docker 多阶段预编译）+ GSAP 3.13 + KaTeX 0.16.21 + ECharts 5.6.0（双主题） · PostgreSQL 16 · Redis 7 · SeaweedFS（S3） · Chroma · ARQ · Docker Compose
 
 ## 当前状态
+
+**v1.5 结项终极版（双主题品牌视觉、AI 学习工作台与全栈实跑交付）**（2026-12-14，feature 分支，阶段规划见 [docs/v1.5开发与优化计划.md](docs/v1.5开发与优化计划.md)）：
+- **品牌重塑与双主题设计体系**：确立「群岛连结 · 知识图谱」多岛群 SVG 品牌标识（`favicon.svg` + Windows `client/assets/icon.ico` + 8 款内置岛屿头像 `island-[1-8].svg`）；「晨屿」浅色（默认）×「夜屿」深色双主题语义令牌体系，`theme-init.js` `<head>` 首位同步注入实现刷新零闪烁持久化切换。
+- **构建、动效与排版全面本地化升级**：Docker 多阶段（`node:22-alpine`）预编译生产 CSS（`app/web/static/dist/app.css`，77,183 字节，SHA-256 `d69bd82c0be796131a0312d7c1b215410418db9828362ff2c4535f9175f3257d`），彻底告别运行时 Play CDN；本地钉版本引入 **GSAP 3.13 + ScrollTrigger**（严格遵守 `prefers-reduced-motion` 不加载与可见降级）、**KaTeX 0.16.21**（代码与数学公式隔离渲染及浏览器真实 `.katex` DOM）、自托管字体，全站 26 模板零内联脚本/内联事件/`style=`/外链。
+- **全站 26 模板重写与全功能覆盖**：首页 Bento 编辑风重塑与知识群岛 SVG 星座图；全局 **⌘K / Ctrl+K** 命令面板（快捷导航、主题切换与全站实时检索）；`/library/chat` 分栏历史问答抽屉（`GET /api/chat/history` 回放）；`/library/review` 交互式单选题自测实时判分与正确率统计；`/me` 岛屿成长横幅、个人资料编辑与 8 款岛屿头像弹窗（`PATCH /api/users/me`）、按 Tab 懒加载「我的发帖/贡献资料」（`GET /api/users/me/posts|resources`）；`/admin` 默认治理 KPI 首屏 + 双主题自适应 ECharts 7 天渐变趋势图。
+- **验收与实跑**：镜像升级为 `knowisle-app:1.5.0`（7 容器健康、`/healthz` 返回 `{"status":"ok"}`，零数据库迁移）；容器内 Ruff 全绿；`pytest` **681 passed, 3 skipped**（行覆盖率 **88%**）；真实 PG 并发集成 **1 passed**；离线 RAG 评测 **8/8 门槛全 true**（frozen Recall@5 = 0.8125 / optimized = 0.8646、nDCG@5 = 0.8640、权限泄漏 0、拒答率 1.0）；Node 前端契约 **30 passed, 0 failed**；Playwright + axe-core 容器内全量验证 **3 passed（546.77s）**——19 页面 × 5 视口 × 5 角色 × 浅/深双主题 axe 0 critical/serious、CSP 正常、键盘/200% 缩放/forced-colors/reduced-motion 通过，且**真实 DeepSeek API 全链路实跑通过**（LaTeX 公式流式问答 + KaTeX DOM + 引用溯源 + 历史回放 + 复习大纲/习题判分 + 投稿协审终审 + 帖子 AI 首答/摘要 + 双主题管理看板）；桌面客户端升级至 **1.5.0**（Docker + Wine 交叉构建并通过 `--version` 与 `--check`）。数据库已恢复为 `seed_demo.py --reset --with-materials` 干净满血演示态。
+
+### 视觉预览（v1.5 精选实机截图）
+
+| 场景 | 预览图 | 说明 |
+| --- | --- | --- |
+| 首页 · 晨屿浅色 | [home-light-desktop.png](docs/images/v15/home-light-desktop.png) | Bento 布局、知识群岛图谱、单行毛玻璃顶栏与 `⌘K` 检索 |
+| 首页 · 夜屿深色 | [home-dark-desktop.png](docs/images/v15/home-dark-desktop.png) | 深翠夜海配色与高对比度双主题同步 |
+| 课程空间 | [course-light-desktop.png](docs/images/v15/course-light-desktop.png) | 左树右工作台、章节筛选与资源网格/列表切换 |
+| AI 问答 · 浅色 / 深色 / 移动端 | [chat-light-desktop.png](docs/images/v15/chat-light-desktop.png) · [chat-dark-desktop.png](docs/images/v15/chat-dark-desktop.png) · [chat-mobile.png](docs/images/v15/chat-mobile.png) | 历史抽屉 + 流式问答 + 引用角标与 390px 移动布局 |
+| 审核工作台与双主题运营看板 | [review-desktop.png](docs/images/v15/review-desktop.png) · [admin-light-desktop.png](docs/images/v15/admin-light-desktop.png) · [admin-dark-desktop.png](docs/images/v15/admin-dark-desktop.png) | 终审队列与 `knowisle-light` / `knowisle-dark` 双主题 ECharts 趋势 |
 
 **v1.4 交互与显示复核**（2026-11-19，feature 分支，重点检查交互逻辑与页面显示）：在 v1.4 视觉/交互基座上完成第三轮全量复核，**不新增 API 路径**，仅给 `GET /api/posts/{id}` 增加可选 `count_view=false` 查询参数。修复：①**浏览量被轮询刷高**——AI 首答/经验摘要状态轮询改为 `count_view=false`，轮询不再重复计入 `view_count`；②**悬赏徽章重复**——求援帖采纳后同时显示“悬赏 N 分”与“已结算”，现只保留“已结算”；③**局部计数不刷新**——个人库上传资料后课程卡“份资料”、新建课程后学期“门课程”即时同步；④**发帖页返回链过期**——切换板块或恢复草稿后页头返回链/板块名同步更新；⑤**后台过滤残留**——课程审批/停用后按当前状态过滤重新拉取，不再留下过期行；⑥**可访问性与显示**——经验长廊 AI 摘要折叠标题对比度（axe serious）、个人中心自定义 Key 首屏表单闪现、课程申请/标签/克隆课程/经验模板字段缺失 label；⑦**关帖交互**——已关闭帖子隐藏评论回复入口，服务端仍保留最终校验。验收：容器内 Ruff 全绿；pytest **662 passed + 2 skipped**（覆盖率 87%）；Node 前端契约 **15/15**；Playwright 非 AI 门槛 **2/2**（全页面/axe/控制台/外联/横向溢出 + 键盘/200% 缩放/forced-colors/reduced-motion；19 页面 × 5 视口 × 5 类角色，axe 0 critical/serious、控制台 0 错误、0 外联），另人工走查登录/建课/上传/投稿/协审/终审/发帖/采纳/收藏/关注/搜索/管理后台/移动端；真实 DeepSeek Key 仍 401，AI 相关功能按 Owner 要求跳过验收。版本仍为 v1.4；数据库保留 `seed_demo.py` 演示数据（管理员 `20230001` + 4 个演示账号 + 5 个专业 + 3 门公共课程 + 9 篇演示帖），本轮临时账号/课程/文档/资源/帖子已清理；镜像 `knowisle-app:1.4.0` 重建后同步，`v1.4` tag 重指最终提交（不推送远程）；服务器仍为可选增补，不在本次目标内。
 
@@ -52,8 +68,9 @@ docker compose -f deploy/docker-compose.yml exec app python scripts/create_admin
   --student-no 20230001 --nickname 管理员 --email admin@stu.example.edu.cn
 docker compose -f deploy/docker-compose.yml exec app python scripts/init_majors.py scripts/majors.example.csv
 
-# 4.5 灌演示数据（可选，v0.9 交付完善起）：4 演示账号 + 3 门公共课程章节树，幂等可重复执行
-docker compose -f deploy/docker-compose.yml exec app python scripts/seed_demo.py
+# 4.5 灌入完整演示数据（推荐，v1.5 满血演示态）：
+#     4 演示账号 + 3 门公共课程章节树 + 9 篇演示帖 + 3 份演示课件/12 切块 + 2 关注 + 2 问答
+docker compose -f deploy/docker-compose.yml exec app python scripts/seed_demo.py --with-materials
 
 # 5. 登录：浏览器打开 http://localhost:8080/login ，输入学号 + 上一步绑定的邮箱；
 #    开发期为假通道；仅在 .env 显式设置 EMAIL_CODE_ECHO=true 时，验证码才回显在页面
@@ -101,31 +118,23 @@ docker compose -f deploy/docker-compose.yml exec app python scripts/rebuild_rag_
 docker compose -f deploy/docker-compose.yml exec app \
   python scripts/rebuild_rag_index.py --yes --backup backups/rag/latest.json
 
-# 13.5 v1.4 浏览器质量门槛（仅在测试容器安装依赖，不进生产镜像）
-# 预览仅挂载 app 源码，保留镜像内离线模型；复用 Compose 环境与 8001 端口
-MSYS_NO_PATHCONV=1 docker compose -f deploy/docker-compose.yml run -d \
-  --name knowisle-v14-preview --no-deps -p 127.0.0.1:8001:8000 \
-  -v "D:/desktop/ZhiYu/app:/srv/knowisle/app" app sh -c \
-  "alembic upgrade head && gunicorn app.main:app -k uvicorn.workers.UvicornWorker -w 2 -b 0.0.0.0:8000 --timeout 300"
-MSYS_NO_PATHCONV=1 docker run --rm --add-host=host.docker.internal:host-gateway \
+# 13.5 v1.5 双主题浏览器质量门槛（仅在测试容器安装依赖，不进生产镜像）
+docker run --rm --add-host=host.docker.internal:host-gateway \
   -v "D:/desktop/ZhiYu:/srv/knowisle" -w /srv/knowisle \
-  mcr.microsoft.com/playwright/python@sha256:640d578aae63cfb632461d1b0aecb01414e4e020864ac3dd45a868dc0eff3078 \
-  sh -c "pip install -q -r requirements-dev.txt -r requirements-browser.txt && pytest -q tests/test_v14_browser.py"
-# AI Key 不可用时只跑不依赖实时模型的页面/axe 与键盘门槛：
-# ... pytest -q tests/test_v14_browser.py -k "all_pages_viewports_axe_console_and_assets or keyboard_zoom_forced_colors_and_reduced_motion"
-# 截图：tests/artifacts/v14/（临时全量）；docs/images/v14/（评审精选）
-docker rm -f knowisle-v14-preview                    # 验收后移除预览容器
+  mcr.microsoft.com/playwright/python:v1.55.0-noble \
+  sh -c "pip install -q -r requirements-dev.txt -r requirements-browser.txt && BASE_URL=http://host.docker.internal:8080 pytest -q tests/test_v15_browser.py -o cache_dir=/tmp/pytest_cache"
+# 精选双主题截图保存于：docs/images/v15/（共 9 张，已取代并清理 docs/images/v14/）
 
 # 14. 停止 / 清理
 docker compose -f deploy/docker-compose.yml down          # 停止
 docker compose -f deploy/docker-compose.yml down -v       # 停止并删除数据卷（慎用）
 ```
 
-## 桌面客户端（v1.4，可选）
+## 桌面客户端（v1.5，可选）
 
-- 产物：`client/dist/知屿/知屿.exe`（PE32+ x86-64 GUI）与同级 `settings.json`；压缩包 `client/dist/知屿-1.4.0-win64.zip`。
-- 校验：`知屿.exe --check` 输出 `{"version":"1.4.0",...,"pywebview":"ok"}`；`--version` 输出 `知屿 KnowIsle 1.4.0`。
-- SHA-256：exe `06807f96a61d693280b0663197f3adb531387ffd88838deb2fed7c92b27f3436`；zip `23b83b2ae7744baa51773acc887bd85f1d904884603d0cbe515eac4badb3fba4`。
+- 产物：`client/dist/知屿/知屿.exe`（PE32+ x86-64 GUI，4,395,173 字节）与同级 `settings.json`（整包 `23,606,593` 字节）；压缩包 `client/dist/知屿-1.5.0-win64.zip`（11,351,132 字节）。
+- 校验：`知屿.exe --version` 输出 `知屿 KnowIsle 1.5.0`；`知屿.exe --check` 输出 `{"version":"1.5.0",...,"pywebview":"ok"}`。
+- SHA-256：exe `c388255107109c1588ef22e7e547e0a1f931a807671a41b70c3b79f24ebfdea3`；zip `2e5908ec83a36b5a3177087d82e7d8f538bb9493134999d21c8390449b0dc969`。
 - 运行：先启动 Docker Compose 服务端，再双击 `知屿.exe`；客户端是联网薄壳，不是自带服务端的单文件程序。
 - 构建/复现：`bash client/build_windows_in_docker.sh`（Docker + Wine + Windows Python，不写宿主机全局环境）；详见 [client/README.md](client/README.md)。
 
@@ -133,37 +142,38 @@ docker compose -f deploy/docker-compose.yml down -v       # 停止并删除数�
 
 ```
 app/            FastAPI 应用（api/ web/ core/ community/ identity/ moderation/ workers/ storage/）
-client/         桌面客户端（pywebview；build_windows_in_docker.sh + version_info.txt + NSIS 脚本；dist/ 为构建产物）
+frontend/       Tailwind CSS 3 源码与主题令牌（仅在 Docker node:22-alpine 阶段编译，宿主机不保留 node_modules）
+client/         桌面客户端（pywebview 1.5.0；build_windows_in_docker.sh + version_info.txt + NSIS 脚本；dist/ 为构建产物）
 alembic/        数据库迁移
 deploy/         docker-compose.yml / nginx.conf / backup.sh / seaweedfs-s3.json
-docs/           开发进度与目标.md（进度跟踪，每迭代更新）/ 接口契约.md / 演示剧本与检查清单.md
+docs/           开发进度与目标.md / v1.5开发与优化计划.md / 接口契约.md / 演示剧本与检查清单.md / images/v15/
 scripts/        init_majors.py / create_admin.py / seed_demo.py / evaluate_rag.py / rebuild_rag_index.py
-tests/          pytest（纯函数 / API 契约 / 模板与内存替身 / 黄金集评测 / v1.4 浏览器门槛）+ frontend_v13_pages.test.js（Node 页面契约）
+tests/          pytest（含 test_v15_frontend.py / test_v15_browser.py）+ frontend_v13_pages.test.js / frontend_v15_core.test.js / frontend_v15_pages.test.js
 ```
 
 ## 开发约定
 
 - Git 工作流：`main` 保护分支 + `feature/xxx` + PR（≥1 人 review，CI 通过才可合并）
 - Commit 规范：Conventional Commits（`feat:` / `fix:` / `refactor:` / `test:` / `docs:`）
-- 本地检查：`pip install -r requirements-dev.txt && ruff check app tests scripts && pytest -q`；前端页面脚本：`node --test tests/frontend_v13_pages.test.js`（建议容器内运行）
+- 本地检查（均在容器内执行）：`ruff check app tests scripts && pytest -q`；前端页面脚本：`node --test tests/frontend_v13_pages.test.js tests/frontend_v15_core.test.js tests/frontend_v15_pages.test.js`
 - 依赖分层：`requirements.txt` 为应用与 CI 共用；`requirements-ml.txt`（torch CPU + sentence-transformers）仅由 Dockerfile 装入镜像，应用代码对其一律惰性导入；`requirements-browser.txt`（Playwright 固定版本）仅供浏览器测试容器，不进生产镜像或 CI 默认依赖
-- 镜像引用固定：自建镜像按版本号命名（当前 `knowisle-app:1.4.0`，发版时手动递增，禁止 latest）；五个第三方镜像与 Dockerfile 基础镜像均以 `@sha256` digest 固定。pip/apt 依赖尚未完全锁定，不承诺异地重建逐字节一致
-- 前端 CDN 依赖全部本地化到 `app/web/static/vendor/`（tailwind/htmx/alpine/echarts/marked/purify/highlight.js/Motion One 八库钉版本，静态资源可离线；实时 AI 仍需外部模型服务）；marked/DOMPurify/highlight 仅 Markdown 页面加载，Motion One 按需加载；**页面 JS 一律外置为 `static/js/pages/*.js` 并在 `{% block head %}` 内同步加载**（defer 的 Alpine 启动早于 defer 页面脚本；模板内禁止内联脚本与内联事件处理器，Jinja 注入走 x-data 属性或 `<script type="application/json" id="page-data">` 惰性块）——CSP 启用的前提，新增页面必须遵守
-- 容器内跑测试务必以 root + 隔离 HOME 执行（`docker run --user root -e HOME=/root ...`），否则 pip 会落入镜像 HOME 的 user site 并污染工作区 `.local/`
+- 镜像引用固定：自建镜像按版本号命名（当前 `knowisle-app:1.5.0`，发版时手动递增，禁止 latest）；五个第三方镜像与 Dockerfile 基础镜像均以 `@sha256` digest 固定。pip/apt 依赖尚未完全锁定，不承诺异地重建逐字节一致
+- 前端资产与安全策略：Docker 多阶段（`node:22-alpine`）预编译 Tailwind CSS 至 `app/web/static/dist/app.css`（取代 Play CDN）；前端依赖全部本地化于 `app/web/static/vendor/`（htmx/alpine/echarts/marked/purify/highlight.js/GSAP 3.13 + ScrollTrigger/KaTeX 0.16.21 含字体）与 `app/web/static/fonts/`、`app/web/static/avatars/island-[1-8].svg`；`theme-init.js` 置于 `<head>` 首位负责「晨屿」浅色（默认）×「夜屿」深色零闪烁初始化；**页面 JS 一律外置为 `static/js/pages/*.js` 并在 `{% block head %}` 内同步加载**（模板内禁止内联脚本、内联事件处理器、`style=` 属性及外部 URL，Jinja 注入走 x-data 单引号/双引号安全属性或 `<script type="application/json" id="page-data">` 惰性块）——严格满足 Nginx CSP
+- 容器内跑测试务必以 root + 隔离缓存目录执行（`docker run --user root -e RUFF_CACHE_DIR=/tmp/ruff_cache -e COVERAGE_FILE=/tmp/.coverage ... -o cache_dir=/tmp/pytest_cache`），避免污染工作区
 - Embedding 模型 bge-small-zh-v1.5 在镜像构建时预下载（经 hf-mirror），运行时 `HF_HUB_OFFLINE=1` 离线加载
 - 数据库迁移：`alembic revision --autogenerate -m "..."`，迁移随 app 容器启动自动执行
 
-## 演示数据（当前已灌入 seed_demo）
+## 演示数据（当前已灌入 seed_demo --with-materials）
 
-当前数据库除管理员 `20230001`（`admin@stu.example.edu.cn`）外，已保留 `scripts/seed_demo.py` 生成的 4 个演示账号（学生 `20260001`、协审员 `20260101`/`20260102`、共建者 `20260201`）、5 个专业、3 门公共课程（含章节树）与 9 篇演示帖。种子**不创建 documents/resources**，演示用真实资料需现场上传并投稿。
+当前数据库除管理员 `20230001`（`admin@stu.example.edu.cn`）外，已灌入 `scripts/seed_demo.py --with-materials` 生成的 4 个演示账号（学生 `20260001`、协审员 `20260101`/`20260102`、共建者 `20260201`）、5 个专业、3 门公共课程（含章节树）、3 份演示公共课件（12 个已索引切块）、9 篇演示帖、2 条课程关注与 2 条问答历史（可在 `/library/chat` 历史抽屉直接回放）。
 
 重跑种子脚本是幂等的（已存在项全部 skip）；需要精确重建时：
 
 ```bash
-docker compose -f deploy/docker-compose.yml exec app python scripts/seed_demo.py
+docker compose -f deploy/docker-compose.yml exec app python scripts/seed_demo.py --with-materials
 # 精确删除 seed 演示数据后重建（需显式确认）：
 docker compose -f deploy/docker-compose.yml exec -e ALLOW_SEED_RESET=1 app sh -c \
-  "python scripts/seed_demo.py --reset"
+  "python scripts/seed_demo.py --reset --with-materials"
 ```
 
 完整账号与流程见 [docs/演示剧本与检查清单.md](docs/演示剧本与检查清单.md)。

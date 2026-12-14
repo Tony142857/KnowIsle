@@ -3,7 +3,7 @@
 壳只负责窗口与加载服务端页面，业务逻辑全在服务端（§6.4 / §15.2.1）。
 `settings.json` 配置服务端地址与窗口尺寸，打包后仍可手工编辑（与 exe 同级）。
 
-## 服务端契约（v1.4，以此为准）
+## 服务端契约（v1.5，以此为准）
 
 | 项 | 值 |
 | --- | --- |
@@ -21,19 +21,19 @@ pip install pywebview
 python client/main.py
 ```
 
-## 一键打包（v1.4 实际产物，严格在 Docker 容器内）
+## 一键打包（v1.5 实际产物，严格在 Docker 容器内）
 
-v1.4 已使用 **Docker + Wine + Windows Python 3.12 + PyInstaller 6.22.3** 交叉构建 one-folder
+v1.5 已使用 **Docker (`knowisle-app:1.5.0`) + Wine + Windows Python 3.12.10 + PyInstaller 6.22.3** 交叉构建 one-folder
 Windows 应用，未在宿主机安装任何全局包。最终产物：
 
-- `client/dist/知屿/知屿.exe`（PE32+ x86-64 GUI，约 4.3MB）
-- 同级 `settings.json`（可直接编辑 server_url）与 PyInstaller 运行库（整包约 23MB）
-- 压缩包 `client/dist/知屿-1.4.0-win64.zip`
+- `client/dist/知屿/知屿.exe`（PE32+ x86-64 GUI，4,395,173 字节 / 约 4.2 MiB）
+- 同级 `settings.json`（可直接编辑 `server_url`）与 PyInstaller 运行库（整包 `23,606,593` 字节 / 约 22.5 MiB）
+- 压缩包 `client/dist/知屿-1.5.0-win64.zip`（11,351,132 字节 / 约 10.8 MiB）
 
 校验（本次构建）：
 
-- `知屿.exe` SHA-256：`06807f96a61d693280b0663197f3adb531387ffd88838deb2fed7c92b27f3436`
-- `知屿-1.4.0-win64.zip` SHA-256：`23b83b2ae7744baa51773acc887bd85f1d904884603d0cbe515eac4badb3fba4`
+- `知屿.exe` SHA-256：`c388255107109c1588ef22e7e547e0a1f931a807671a41b70c3b79f24ebfdea3`
+- `知屿-1.5.0-win64.zip` SHA-256：`2e5908ec83a36b5a3177087d82e7d8f538bb9493134999d21c8390449b0dc969`
 
 > 客户端是联网薄壳，不是自带服务端的单文件程序；运行前必须先启动 Docker Compose 服务端。
 
@@ -55,17 +55,16 @@ bash client/build_windows_in_docker.sh
 
 - 构建容器：`knowisle-winbuild`（成功后自动删除；失败时保留供排查）
 - Windows Python：`/opt/winpy`，Wine 前缀：`/opt/wineprefix`
-- 产物：`client/dist/知屿/` 与 `client/dist/知屿-1.4.0-win64.zip`
+- 产物：`client/dist/知屿/` 与 `client/dist/知屿-1.5.0-win64.zip`
 
 ### 2. 产物结构
 
 `zhiyu.spec` 使用 `contents_directory="."`，因此 `settings.json` 与 `知屿.exe` 同级
-（便于打包后修改服务器地址），并写入 `client/version_info.txt` 的 1.4.0 版本资源。
+（便于打包后修改服务器地址），并写入 `client/version_info.txt` 的 1.5.0 版本资源（使用重构后的多岛群新图标 `client/assets/icon.ico`）。
 
 ### 3. 自检（容器内可无 GUI 验证）
 
-脚本第 4 步会在构建容器内执行一次 `知屿.exe --check`，输出 JSON（版本、settings 路径、
-pywebview ok、server_url/窗口尺寸）并以 0 退出；`--version` 输出 `知屿 KnowIsle 1.4.0`。
+脚本第 4 步会在构建容器内先后执行 `知屿.exe --version`（输出 `知屿 KnowIsle 1.5.0`）与 `知屿.exe --check`（输出 JSON：版本、settings 路径、`pywebview: ok`、`server_url`/窗口尺寸）并以 0 退出。
 如需手工复验，把脚本临时改为保留容器（注释 `trap` 清理），再执行：
 
 ```bash
@@ -78,15 +77,15 @@ docker exec knowisle-winbuild sh -c "cd /srv/knowisle/client/dist/知屿 && \
 
 ### 4. 可选：NSIS 安装包
 
-`client/installer/knowisle.nsi` 已同步 1.4.0；当前构建容器未安装 NSIS，未生成安装包。
+`client/installer/knowisle.nsi` 已同步 1.5.0；当前构建容器未安装 NSIS，未生成安装包。
 如需安装包，在容器内安装 `nsis` 后执行 `makensis client/installer/knowisle.nsi`，产物为
-`client/installer/knowisle-setup-1.4.0.exe`。
+`client/installer/knowisle-setup-1.5.0.exe`。
 
 ## 答辩机验证清单
 
 1. 服务端就绪：在 `deploy/` 下 `docker compose up -d`，然后
    `curl http://localhost:8080/healthz` 返回 `{"status":"ok"}`。
-2. 解压 `知屿-1.4.0-win64.zip`，保持 `知屿.exe` 与同目录运行库、`settings.json` 完整。
+2. 解压 `知屿-1.5.0-win64.zip`，保持 `知屿.exe` 与同目录运行库、`settings.json` 完整。
 3. 双击 `知屿.exe` → 打开登录页 `/login`，用演示账号登录成功。
 4. 进入 AI 问答页 `/library/chat`，发起一次提问并得到响应（需有效模型 Key）。
 5. 关闭后重新启动一次客户端，确认无环境残留问题。

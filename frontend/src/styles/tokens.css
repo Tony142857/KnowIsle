@@ -1,0 +1,196 @@
+/* 知屿 KnowIsle v5 设计令牌：晨屿·翡翠书院（light 默认） × 夜屿·极光深海（dark） */
+:root,
+html[data-theme="light"] {
+  color-scheme: light;
+
+  /* 四层表面系统 */
+  --surface-page: #f4f7f5;
+  --surface-glass: rgba(255, 255, 255, 0.78);
+  --surface-raised: #ffffff;
+  --surface-inset: #ebf1ee;
+  --surface-subtle: #e4f4ed;
+  --surface-elevated: #ffffff;
+  --surface-inverse: #0f212b;
+
+  /* 文字层次（全量满足 WCAG AA ≥ 4.5:1） */
+  --text-primary: #0f212b;
+  --text-secondary: #364d5a;
+  --text-muted: #526a75;
+  --text-disabled: #7d929b;
+  --text-on-brand: #ffffff;
+
+  /* 品牌与点缀 */
+  --brand: #057a55;
+  --brand-hover: #046346;
+  --brand-bright: #10b981;
+  --brand-soft: #e4f4ed;
+  --brand-soft-text: #046346;
+  --brand-soft-border: #a7f3d0;
+
+  --accent: #c27803;
+  --accent-soft: #fef6e4;
+  --accent-text: #86431f;
+  --accent-border: #f8d78b;
+
+  /* 状态语义色 */
+  --success: #057a55;
+  --success-soft: #e4f4ed;
+  --success-border: #a7f3d0;
+  --success-text: #046346;
+
+  --warning: #a3541e;
+  --warning-soft: #fef6e4;
+  --warning-border: #f8d78b;
+  --warning-text: #86431f;
+
+  --danger: #c81e2b;
+  --danger-soft: #fee4e2;
+  --danger-border: #f5b8bc;
+  --danger-strong: #911c23;
+  --danger-text: #911c23;
+
+  --info: #1d5f85;
+  --info-soft: #e6f3fa;
+  --info-border: #b3d8ec;
+  --info-text: #164b6a;
+
+  /* 边框与焦点 */
+  --border-default: #d6e2dc;
+  --border-strong: #a8bcb3;
+  --border-glow: rgba(5, 122, 85, 0.28);
+  --focus: #046346;
+  --backdrop: rgba(15, 33, 43, 0.44);
+
+  /* 阴影与氛围光晕 */
+  --shadow-card: 0 1px 2px rgba(15, 33, 43, 0.04), 0 4px 16px -6px rgba(15, 33, 43, 0.06);
+  --shadow-lift: 0 16px 40px -16px rgba(15, 33, 43, 0.16), 0 4px 12px -4px rgba(5, 122, 85, 0.08);
+  --shadow-glass: 0 8px 32px -12px rgba(15, 33, 43, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  --shadow-glow: 0 0 0 1px rgba(5, 122, 85, 0.14), 0 14px 36px -14px rgba(5, 122, 85, 0.28);
+
+  --aura-primary: rgba(16, 185, 129, 0.11);
+  --aura-secondary: rgba(245, 183, 79, 0.09);
+  --grid-dot: rgba(15, 33, 43, 0.055);
+  --spotlight: rgba(5, 122, 85, 0.06);
+
+  /* Hero 渐变、群岛光弧与命令面板快捷键徽标 */
+  --hero-grad-from: #046346;
+  --hero-grad-via: #057a55;
+  --hero-grad-to: #b4690e;
+  --brand-arc: #10b981;
+  --brand-arc-glow: rgba(16, 185, 129, 0.42);
+  --kbd-bg: #eef4f1;
+  --kbd-border: #c5d5ce;
+
+  --radius: 1rem;
+  --motion-fast: 180ms;
+
+  /* 代码块双主题语法令牌 */
+  --hljs-bg: #eef4f1;
+  --hljs-fg: #1c2c35;
+  --hljs-kw: #b91c3a;
+  --hljs-fn: #6d28d9;
+  --hljs-str: #046346;
+  --hljs-num: #0369a1;
+  --hljs-cmt: #5b707a;
+  --hljs-tag: #057a55;
+  --hljs-add: #046346;
+  --hljs-add-bg: #dcfce7;
+  --hljs-del: #991b1b;
+  --hljs-del-bg: #fee2e2;
+}
+
+html[data-theme="dark"] {
+  color-scheme: dark;
+
+  /* 四层深海表面 */
+  --surface-page: #071118;
+  --surface-glass: rgba(11, 23, 33, 0.78);
+  --surface-raised: #0e1c26;
+  --surface-inset: #132533;
+  --surface-subtle: #0d2b27;
+  --surface-elevated: #142736;
+  --surface-inverse: #0b1720;
+
+  /* 文字层次（深色高对比度） */
+  --text-primary: #eaf4f0;
+  --text-secondary: #b4cad6;
+  --text-muted: #84a2b0;
+  --text-disabled: #5e7a88;
+  --text-on-brand: #ffffff;
+
+  /* 品牌与点缀（实心按钮保持高对比 #057A55 白字，文本高亮采用 #34D399） */
+  --brand: #057a55;
+  --brand-hover: #046346;
+  --brand-bright: #34d399;
+  --brand-soft: rgba(16, 185, 129, 0.16);
+  --brand-soft-text: #6ee7b7;
+  --brand-soft-border: rgba(52, 211, 153, 0.34);
+
+  --accent: #f5b74f;
+  --accent-soft: rgba(245, 183, 79, 0.14);
+  --accent-text: #fcd385;
+  --accent-border: rgba(245, 183, 79, 0.36);
+
+  /* 状态语义色 */
+  --success: #34d399;
+  --success-soft: rgba(16, 185, 129, 0.16);
+  --success-border: rgba(52, 211, 153, 0.34);
+  --success-text: #6ee7b7;
+
+  --warning: #f5b74f;
+  --warning-soft: rgba(245, 183, 79, 0.14);
+  --warning-border: rgba(245, 183, 79, 0.36);
+  --warning-text: #fcd385;
+
+  --danger: #f87171;
+  --danger-soft: rgba(239, 68, 68, 0.16);
+  --danger-border: rgba(248, 113, 113, 0.36);
+  --danger-strong: #fca5a5;
+  --danger-text: #fca5a5;
+
+  --info: #38bdf8;
+  --info-soft: rgba(56, 189, 248, 0.14);
+  --info-border: rgba(56, 189, 248, 0.34);
+  --info-text: #7dd3fc;
+
+  /* 边框与焦点 */
+  --border-default: rgba(148, 194, 182, 0.16);
+  --border-strong: rgba(148, 194, 182, 0.3);
+  --border-glow: rgba(52, 211, 153, 0.44);
+  --focus: #34d399;
+  --backdrop: rgba(2, 10, 16, 0.72);
+
+  /* 阴影与极光光晕 */
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  --shadow-lift: 0 20px 44px -16px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(148, 194, 182, 0.18);
+  --shadow-glass: 0 10px 36px -10px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  --shadow-glow: 0 0 0 1px rgba(52, 211, 153, 0.28), 0 16px 40px -14px rgba(16, 185, 129, 0.3);
+
+  --aura-primary: rgba(16, 185, 129, 0.14);
+  --aura-secondary: rgba(56, 189, 248, 0.1);
+  --grid-dot: rgba(148, 194, 182, 0.065);
+  --spotlight: rgba(52, 211, 153, 0.09);
+
+  /* Hero 渐变、群岛极光弧与命令面板快捷键徽标 */
+  --hero-grad-from: #34d399;
+  --hero-grad-via: #6ee7b7;
+  --hero-grad-to: #f5b74f;
+  --brand-arc: #34d399;
+  --brand-arc-glow: rgba(52, 211, 153, 0.5);
+  --kbd-bg: #132533;
+  --kbd-border: rgba(148, 194, 182, 0.34);
+
+  /* 代码块深色语法令牌 */
+  --hljs-bg: #0b1620;
+  --hljs-fg: #e2eef0;
+  --hljs-kw: #ff7b72;
+  --hljs-fn: #d2a8ff;
+  --hljs-str: #7ee787;
+  --hljs-num: #79c0ff;
+  --hljs-cmt: #8b9fa8;
+  --hljs-tag: #56d364;
+  --hljs-add: #aff5b4;
+  --hljs-add-bg: rgba(46, 160, 67, 0.2);
+  --hljs-del: #ffdcd7;
+  --hljs-del-bg: rgba(248, 81, 73, 0.2);
+}

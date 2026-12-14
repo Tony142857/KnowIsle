@@ -42,10 +42,10 @@
       section.className = 'mb-8 animate-fade-up';
       section.id = 'sem-section-' + s.id;
       const h2 = document.createElement('h2');
-      h2.className = 'mb-3 flex items-center gap-2 text-lg font-semibold text-primary';
+      h2.className = 'mb-3 flex items-center gap-2 text-lg font-bold text-primary';
       h2.textContent = s.name;
       const count = document.createElement('span');
-      count.className = 'text-xs font-normal text-muted';
+      count.className = 'badge badge-slate num';
       count.setAttribute('data-course-count', s.id);
       count.textContent = '0 门课程';
       h2.appendChild(count);
@@ -212,7 +212,7 @@
         return doc.parse_error || fallback || (doc.status === 'failed' ? '解析失败，请选择同文件重传' : '');
       },
       statusLabel(s) { return s === 'parsed' ? '已完成' : (s === 'failed' ? '解析失败' : '解析中'); },
-      statusClass(s) { return s === 'parsed' ? 'badge-brand' : (s === 'failed' ? 'bg-danger-soft text-danger' : 'badge-slate'); },
+      statusClass(s) { return s === 'parsed' ? 'badge-brand' : (s === 'failed' ? 'badge-danger' : 'badge-slate'); },
       canSubmit(id, initiallyAllowed) {
         return initiallyAllowed && this.documentStatus(id, '') === 'parsed' && !this.submitted[id];
       },
@@ -280,8 +280,8 @@
             else this.docStates[doc.id] = doc;
             this.removePending(doc.id);
             existingRow.scrollIntoView({behavior: reducedMotion() ? 'auto' : 'smooth', block: 'center'});
-            existingRow.classList.add('ring-2', 'ring-brand-300');
-            setTimeout(() => existingRow.classList.remove('ring-2', 'ring-brand-300'), 1800);
+            existingRow.classList.add('ring-2', 'ring-brand-border');
+            setTimeout(() => existingRow.classList.remove('ring-2', 'ring-brand-border'), 1800);
             ZY.toast(data.retry ? '已定位原文档并重新解析' : '文件已存在，已定位到原文档', 'info');
           } else {
             if (!this.pending[courseId]) this.pending[courseId] = [];

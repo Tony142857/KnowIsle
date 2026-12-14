@@ -1,195 +1,443 @@
 {% extends "base.html" %}
 {% block title %}首页 · 知屿 KnowIsle{% endblock %}
+{% from "_brand.html" import brand_mark %}
 {% from "_icons.html" import icon %}
 {% block head %}
-{# 页面交互外置（CSP 兼容）；非 defer 以保证在 Alpine 启动前完成组件注册 #}
+{# 首页交互外置（CSP 兼容）；非 defer 同步执行以早于 Alpine 启动前完成注册 #}
 <script src="/static/js/pages/index.js"></script>
 {% endblock %}
 {% block content %}
-{# ===== Hero：岛屿主题视觉 + 品牌标语 + 登录态分路 CTA + 平台统计（SSR 注入，数字滚动动画） ===== #}
-<section class="relative overflow-hidden rounded-card border border-brand-100 bg-gradient-to-br from-brand-50 via-white to-surface-page px-6 pt-14 pb-24 text-center shadow-card animate-fade-up">
-  {# 装饰性光斑与海浪（纯 CSS/SVG 岛屿意象，不拦截交互） #}
-  <div class="pointer-events-none absolute -top-24 -left-24 h-64 w-64 rounded-full bg-brand-300/30 blur-3xl" aria-hidden="true"></div>
-  <div class="pointer-events-none absolute -bottom-28 -right-16 h-72 w-72 rounded-full bg-brand-200/40 blur-3xl" aria-hidden="true"></div>
-  <div class="pointer-events-none absolute -top-10 right-10 h-40 w-40 rounded-full bg-accent-200/30 blur-2xl" aria-hidden="true"></div>
-  <div class="relative">
-    <span class="badge badge-accent">学生社区驱动 · 结构化 RAG-AI 学习引擎</span>
-    <h1 class="mt-4 text-display-sm md:text-display text-primary">每门课程是一座<span class="text-brand-600">知识岛屿</span></h1>
-    <p class="mx-auto mt-3 max-w-xl text-muted">让资料、问答与经验沉淀为可检索的知识——每位学生是岛屿的建设者，社区让孤岛连成群岛。</p>
-    <div class="mt-8 flex items-center justify-center gap-3">
-      {% if user %}
-      <a href="/library" class="btn btn-primary !px-5 !py-2.5">进入个人知识库</a>
-      <a href="/majors" class="btn btn-ghost !px-5 !py-2.5 !bg-white">逛逛课程空间</a>
-      {% else %}
-      <a href="/login" class="btn btn-primary !px-5 !py-2.5">登录，开始沉淀</a>
-      <a href="#boards" class="btn btn-ghost !px-5 !py-2.5 !bg-white">了解平台</a>
+
+{# ===== Editorial Split Hero：左栏核心叙事与玻璃统计条，右栏知识群岛 × RAG 溯源交互视窗 ===== #}
+<section id="hero-stage" class="hero-stage p-6 sm:p-8 lg:p-10">
+  <div class="relative grid grid-cols-1 items-center gap-8 lg:grid-cols-12 lg:gap-10">
+    {# 左 7 栏：品牌主张、双 CTA 与玻璃数据概览 #}
+    <div class="lg:col-span-7">
+      <div data-hero-stagger class="inline-flex items-center gap-2 rounded-full border border-brand-border bg-brand-soft px-3 py-1 text-xs font-semibold text-brand-text">
+        {{ icon('sparkles', 'h-3.5 w-3.5 text-brand') }}
+        <span>学生社区驱动 · 结构化 RAG-AI 学习引擎</span>
+      </div>
+
+      <h1 data-hero-stagger class="mt-4 text-display-hero text-primary">
+        每门课程是一座<span class="hero-gradient-text">知识岛屿</span>
+      </h1>
+
+      <p data-hero-stagger class="mt-4 max-w-2xl text-base leading-relaxed text-secondary">
+        让课件、讲义、公式与前辈经验不再散落群聊。结构化章节切分、带出处溯源的 AI 问答与考前智能自测，把个人笔记与校园共享连接成群岛。
+      </p>
+
+      <div data-hero-stagger class="mt-7 flex flex-wrap items-center gap-3">
+        {% if user %}
+        <a href="/library" class="btn btn-primary">
+          {{ icon('folder', 'h-4 w-4') }}
+          <span>进入个人知识库</span>
+        </a>
+        <a href="/majors" class="btn btn-secondary">
+          {{ icon('compass', 'h-4 w-4') }}
+          <span>逛逛课程空间</span>
+        </a>
+        <a href="/library/review" class="btn btn-ghost">
+          {{ icon('sparkles', 'h-4 w-4') }}
+          <span>复习工具</span>
+        </a>
+        {% else %}
+        <a href="/login" class="btn btn-primary">
+          {{ icon('arrow-right', 'h-4 w-4') }}
+          <span>登录，开始沉淀</span>
+        </a>
+        <a href="#boards" class="btn btn-secondary">
+          {{ icon('compass', 'h-4 w-4') }}
+          <span>探索知识群岛</span>
+        </a>
+        <a href="/majors" class="btn btn-ghost">
+          {{ icon('graduation-cap', 'h-4 w-4') }}
+          <span>浏览课程空间</span>
+        </a>
+        {% endif %}
+      </div>
+
+      {% if stats %}
+      <div data-hero-stagger class="mt-8 grid grid-cols-3 gap-3 rounded-2xl border border-default bg-surface-glass p-4 shadow-glass sm:max-w-lg">
+        {% for value, label, target in [
+          (stats.courses, '门公共课程', '/majors'),
+          (stats.resources, '份上架资料', '/search?type=resource'),
+          (stats.posts, '篇社区帖子', '/boards/qa'),
+        ] %}
+        <a href="{{ target }}" class="group rounded-xl px-2 py-1.5 transition-colors hover:bg-brand-soft">
+          <p class="text-2xl font-extrabold num text-brand sm:text-3xl" data-count-up="{{ value }}">{{ value }}</p>
+          <p class="mt-0.5 text-xs font-medium text-muted group-hover:text-brand">{{ label }}</p>
+        </a>
+        {% endfor %}
+      </div>
       {% endif %}
     </div>
-    {% if stats %}
-    {# 数字滚动动画：countUp 组件（pages/index.js），进入视口触发，prefers-reduced-motion 直接显示终值 #}
-    <div class="mt-10 flex flex-wrap items-center justify-center gap-x-10 gap-y-4">
-      {% for value, label in [(stats.courses, '门公共课程'), (stats.resources, '份上架资料'), (stats.posts, '篇社区帖子')] %}
-      <div x-data="countUp({{ value }})">
-        <p class="text-3xl font-bold tabular-nums text-brand-700" x-text="display">{{ value }}</p>
-        <p class="mt-1 text-xs text-muted">{{ label }}</p>
+
+    {# 右 5 栏：动态知识群岛 × RAG 溯源可交互舞台 #}
+    <div data-hero-stagger class="lg:col-span-5" x-data="heroShowcase()">
+      <div class="hero-archipelago-card p-5">
+        <div class="flex items-center justify-between gap-2 text-xs">
+          <span class="inline-flex items-center gap-2 font-semibold text-brand-200">
+            {{ brand_mark('h-5 w-5 shrink-0') }}
+            <span>KnowIsle RAG · 群岛工作台</span>
+          </span>
+          <span class="rounded-full border border-brand-400/30 bg-brand-500/15 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-brand-300">
+            KaTeX · 引用溯源
+          </span>
+        </div>
+
+        {# 多岛拓扑 SVG（零固定 id 与内联属性，GSAP 按 data-hero-arc / data-hero-pulse 驱动） #}
+        <div class="mt-4 overflow-hidden rounded-2xl border border-brand-400/20 bg-brand-950/60 p-2">
+          <svg viewBox="0 0 420 205" class="h-auto w-full" fill="none" aria-hidden="true">
+            <circle cx="210" cy="102" r="88" stroke="#34d399" stroke-opacity="0.14" stroke-dasharray="4 6"/>
+            <circle cx="210" cy="102" r="56" stroke="#6ee7b7" stroke-opacity="0.2"/>
+
+            {# 群岛连结光弧 #}
+            <path data-hero-arc d="M78 134 C122 86, 158 78, 210 96" stroke="#34d399" stroke-width="2.2" stroke-linecap="round"/>
+            <path data-hero-arc d="M210 96 C258 72, 304 68, 342 82" stroke="#6ee7b7" stroke-width="2.2" stroke-linecap="round"/>
+            <path data-hero-arc d="M210 96 C236 132, 280 148, 330 144" stroke="#f5b74f" stroke-opacity="0.82" stroke-width="1.8" stroke-linecap="round"/>
+
+            {# 岛 1：个人课程资料 #}
+            <g class="hero-float">
+              <path d="M36 144 L66 118 L108 128 L94 162 L46 158 Z" fill="#065f46" stroke="#34d399" stroke-width="1.5"/>
+              <path d="M66 118 L108 128 L98 142 L62 135 Z" fill="#10b981" fill-opacity="0.32"/>
+              <text x="72" y="180" text-anchor="middle" fill="#a7f3d0" font-size="11" font-weight="600">操作系统</text>
+            </g>
+
+            {# 中枢 RAG 核 #}
+            <g>
+              <path d="M174 102 L210 66 L248 92 L232 132 L184 128 Z" fill="#047857" stroke="#6ee7b7" stroke-width="1.8"/>
+              <path d="M174 102 L210 66 L216 98 L184 128 Z" fill="#34d399" fill-opacity="0.3"/>
+              <circle data-hero-pulse cx="210" cy="96" r="9" fill="#f5b74f" fill-opacity="0.28"/>
+              <circle data-hero-pulse cx="210" cy="96" r="4.5" fill="#f5b74f"/>
+              <text x="210" y="152" text-anchor="middle" fill="#eaf4f0" font-size="11" font-weight="700">RAG 检索引擎</text>
+            </g>
+
+            {# 岛 2：公共精品库 #}
+            <g>
+              <path d="M308 78 L342 56 L378 72 L364 102 L318 98 Z" fill="#064e3b" stroke="#6ee7b7" stroke-width="1.5"/>
+              <circle data-hero-pulse cx="342" cy="80" r="4" fill="#6ee7b7"/>
+              <text x="342" y="46" text-anchor="middle" fill="#d1fae5" font-size="11" font-weight="600">数据结构</text>
+            </g>
+
+            {# 岛 3：复习与自测 #}
+            <g>
+              <path d="M298 140 L330 124 L362 136 L350 162 L308 160 Z" fill="#0d2b27" stroke="#f5b74f" stroke-opacity="0.7" stroke-width="1.4"/>
+              <circle data-hero-pulse cx="330" cy="144" r="3.8" fill="#f5b74f"/>
+              <text x="330" y="182" text-anchor="middle" fill="#fcd385" font-size="11" font-weight="600">概率与自测</text>
+            </g>
+          </svg>
+        </div>
+
+        {# 交互模式切换条 #}
+        <div class="mt-4 flex flex-wrap gap-1.5" role="tablist" aria-label="核心能力预览">
+          <button type="button" role="tab" :aria-selected="tab === 'rag'" @click="setTab('rag')"
+                  class="hero-archipelago-tab" :class="tab === 'rag' ? 'hero-archipelago-tab-active' : ''">
+            RAG 溯源
+          </button>
+          <button type="button" role="tab" :aria-selected="tab === 'math'" @click="setTab('math')"
+                  class="hero-archipelago-tab" :class="tab === 'math' ? 'hero-archipelago-tab-active' : ''">
+            公式解析
+          </button>
+          <button type="button" role="tab" :aria-selected="tab === 'quiz'" @click="setTab('quiz')"
+                  class="hero-archipelago-tab" :class="tab === 'quiz' ? 'hero-archipelago-tab-active' : ''">
+            智能自测
+          </button>
+        </div>
+
+        {# 交互预览内容面板 #}
+        <div x-ref="panel" class="mt-3 rounded-xl border border-brand-400/20 bg-brand-950/75 p-3.5 text-xs">
+          <div x-show="tab === 'rag'">
+            <p class="font-semibold text-brand-100">Q：局部置换与全局置换有何本质区别？</p>
+            <p class="mt-1.5 leading-relaxed text-brand-200/85">
+              局部策略仅在进程自有驻留集内替换缺页，避免单进程抖动波及全局；点击角标定位讲义原文：
+              <button type="button" @click="focusCite(1)" class="cite-pill">[1]</button>
+              <button type="button" @click="focusCite(2)" class="cite-pill">[2]</button>
+            </p>
+            <div class="mt-2.5 flex items-center justify-between rounded-lg border px-2.5 py-2"
+                 :class="selectedCite === 1 ? 'border-accent-400/50 bg-accent-500/10 text-accent-100' : 'border-brand-400/25 bg-brand-900/40 text-brand-200'">
+              <span class="truncate" x-text="selectedCite === 1 ? '第 4 章 虚拟内存 · 第 18 页 · 个人库' : '操作系统考前冲刺讲义 · 第 42 页 · 公共库'">第 4 章 虚拟内存 · 第 18 页 · 个人库</span>
+              <span class="shrink-0 font-mono text-[11px] text-accent-300" x-text="'[' + selectedCite + '] 已溯源'">[1] 已溯源</span>
+            </div>
+          </div>
+
+          <div x-show="tab === 'math'" x-cloak>
+            <p class="font-semibold text-brand-100">KaTeX 本地极速数学排版 × 章节提纲</p>
+            <p class="mt-1.5 font-mono text-[11px] leading-relaxed text-brand-200">
+              E[X] = ∑ xᵢ · P(X = xᵢ) ，平均周转时间 T̄ = (1/n) ∑ (Cᵢ − Aᵢ)
+            </p>
+            <p class="mt-2 text-brand-200/80">自动梳理核心考点、易混概念与典型计算推导步骤，支持一键洁净打印。</p>
+          </div>
+
+          <div x-show="tab === 'quiz'" x-cloak>
+            <p class="font-semibold text-brand-100">按章节出题 · 实时判分与原文证据回链</p>
+            <div class="mt-2 space-y-1.5 text-[11px]">
+              <div class="flex items-center justify-between rounded-lg border border-brand-400/45 bg-brand-500/15 px-2.5 py-1.5 text-brand-100">
+                <span>B. Belady 异常仅可能出现在 FIFO 算法中</span>
+                <span class="font-semibold text-brand-300">答对</span>
+              </div>
+              <p class="text-brand-200/80">覆盖 1–10 题自定义刷题，错题即时展开解析与出处段落。</p>
+            </div>
+          </div>
+        </div>
       </div>
-      {% endfor %}
     </div>
-    {% endif %}
   </div>
-  {# 海浪 + 小岛剪影装饰（Hero 底部，纯 SVG） #}
-  <svg class="pointer-events-none absolute bottom-0 left-0 h-24 w-full text-brand-100" viewBox="0 0 1200 96"
-       preserveAspectRatio="none" aria-hidden="true">
-    <path fill="currentColor" opacity="0.55"
-          d="M0,56 C200,24 400,80 600,56 C800,32 1000,72 1200,48 L1200,96 L0,96 Z"/>
-  </svg>
-  <svg class="pointer-events-none absolute bottom-0 left-0 h-20 w-full text-brand-200/70" viewBox="0 0 1200 80"
-       preserveAspectRatio="none" aria-hidden="true">
-    <path fill="currentColor" d="M0,48 C240,20 480,68 720,44 C960,20 1080,56 1200,40 L1200,80 L0,80 Z"/>
-  </svg>
 </section>
 
-{# ===== 板块导览（§4.2）：功能描述导向，图标为内联 SVG 简笔画 ===== #}
-<section id="boards" class="mt-12 scroll-mt-20 animate-fade-up">
-  <h2 class="text-lg font-semibold text-primary">板块导览</h2>
-  <p class="mt-1 text-sm text-muted">从资料到问答再到经验，一条完整的学习沉淀链路。</p>
-  <div class="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-    {% set cards = [
-      ('课程空间', '/majors',
-       '按专业组织课程空间：结构化资料库、AI 问答溯源与课程讨论一站直达。',
-       'graduation-cap'),
-      ('个人知识库', '/library',
-       '上传私有资料，自动结构化解析，支持问答、原文溯源、大纲与习题生成。',
-       'folder'),
-      ('知屿问答', '/boards/qa',
-       '提问先由 AI 基于公共库作答并给出引用，同学补充，最佳答案被采纳沉淀。',
-       'question'),
-      ('经验长廊', '/boards/experience',
-       '保研、竞赛、实习、选课、转专业——前辈经验结构化沉淀，AI 自动生成摘要。',
-       'map'),
-      ('资料求援', '/boards/bounty',
-       '悬赏贡献分求资料，响应者上传并通过审核后获得赏金，各取所需。',
-       'gift'),
-      ('个人中心', '/me',
-       '成长看板、收藏与关注、站内通知、AI 额度与自定义模型 Key 配置。',
-       'user'),
-    ] %}
-    {% for name, href, desc, icon_name in cards %}
-    <a href="{{ href }}"
-       class="group card-hover block rounded-card border border-default bg-white p-5 shadow-card">
-      <div class="flex items-center gap-3">
-        <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-600 transition-all duration-island ease-island group-hover:scale-110 group-hover:bg-brand-100">
-          {{ icon(icon_name, 'h-5 w-5') }}
-        </span>
-        <h3 class="font-semibold text-primary transition-colors group-hover:text-brand-700">{{ name }}</h3>
-        {{ icon('chevron-right', 'ml-auto h-4 w-4 text-disabled transition-all duration-island ease-island group-hover:translate-x-1 group-hover:text-brand-500') }}
-      </div>
-      <p class="mt-3 text-sm leading-relaxed text-muted">{{ desc }}</p>
+{# ===== 12 栏非对称 Bento 板块导览（7+5 / 4+4+4 / 7+5） ===== #}
+<section id="boards" class="mt-14 scroll-mt-20">
+  <div class="flex flex-wrap items-end justify-between gap-3">
+    <div>
+      <span class="badge badge-brand">平台版图</span>
+      <h2 class="mt-2 text-section-title text-primary">知识群岛全貌</h2>
+      <p class="mt-1 text-sm text-muted">从资料切分解析到溯源问答、自测与社区共创，一条完整的学习沉淀链路。</p>
+    </div>
+    <a href="/search" class="btn btn-ghost btn-sm">
+      {{ icon('search', 'h-4 w-4') }}
+      <span>全站检索</span>
     </a>
-    {% endfor %}
+  </div>
+
+  <div class="mt-6 grid grid-cols-1 gap-4 md:grid-cols-12">
+    {# Row 1: 7 + 5 #}
+    <a href="/majors" data-reveal class="bento-card group flex flex-col justify-between p-6 md:col-span-7">
+      <div>
+        <div class="flex items-center gap-3.5">
+          <span class="bento-icon">{{ icon('graduation-cap', 'h-6 w-6') }}</span>
+          <div class="min-w-0 flex-1">
+            <div class="flex items-center gap-2">
+              <h3 class="text-card-title text-primary group-hover:text-brand">课程空间</h3>
+              <span class="badge badge-brand">公共知识库</span>
+            </div>
+            <p class="mt-0.5 text-xs text-muted">按专业与培养方案组织的共享课程岛屿</p>
+          </div>
+          {{ icon('arrow-right', 'h-5 w-5 text-disabled transition-transform group-hover:translate-x-1 group-hover:text-brand') }}
+        </div>
+        <p class="mt-4 text-sm leading-relaxed text-secondary">
+          结构化章节资料库、AI 课程问答溯源、课程讨论区与贡献排行榜一站直达；高评分精选讲义沉淀自历届同学共创与三审把关。
+        </p>
+      </div>
+      <div class="mt-5 flex flex-wrap gap-2 text-xs">
+        <span class="badge badge-slate">章节树导航</span>
+        <span class="badge badge-slate">原文片段定位</span>
+        <span class="badge badge-slate">课程关注更新</span>
+      </div>
+    </a>
+
+    <a href="/library" data-reveal class="bento-card group flex flex-col justify-between p-6 md:col-span-5">
+      <div>
+        <div class="flex items-center gap-3.5">
+          <span class="bento-icon">{{ icon('folder', 'h-6 w-6') }}</span>
+          <div class="min-w-0 flex-1">
+            <h3 class="text-card-title text-primary group-hover:text-brand">个人知识库</h3>
+            <p class="mt-0.5 text-xs text-muted">学期 → 课程 → 文档三级私有库</p>
+          </div>
+          {{ icon('chevron-right', 'h-4 w-4 text-disabled transition-transform group-hover:translate-x-1 group-hover:text-brand') }}
+        </div>
+        <p class="mt-4 text-sm leading-relaxed text-secondary">
+          上传 PDF / PPTX / DOCX / Markdown 自动完成结构化解析与向量索引，支持私有问答、混合检索与一键向公共库投稿。
+        </p>
+      </div>
+      <div class="mt-5 flex flex-wrap gap-2 text-xs">
+        <span class="badge badge-brand">进度实时追踪</span>
+        <span class="badge badge-slate">投稿奖励积分</span>
+      </div>
+    </a>
+
+    {# Row 2: 4 + 4 + 4 #}
+    <a href="/boards/qa" data-reveal class="bento-card group flex flex-col justify-between p-5 md:col-span-4">
+      <div>
+        <div class="flex items-center gap-3">
+          <span class="bento-icon-info">{{ icon('question', 'h-5 w-5') }}</span>
+          <h3 class="text-card-title text-primary group-hover:text-brand">知屿问答</h3>
+          {{ icon('chevron-right', 'ml-auto h-4 w-4 text-disabled transition-transform group-hover:translate-x-1 group-hover:text-brand') }}
+        </div>
+        <p class="mt-3 text-sm leading-relaxed text-muted">
+          提问先由 AI 基于课程库作答并附引用依据，同学补充讨论，最佳答案被采纳沉淀。
+        </p>
+      </div>
+    </a>
+
+    <a href="/boards/experience" data-reveal class="bento-card group flex flex-col justify-between p-5 md:col-span-4">
+      <div>
+        <div class="flex items-center gap-3">
+          <span class="bento-icon">{{ icon('map', 'h-5 w-5') }}</span>
+          <h3 class="text-card-title text-primary group-hover:text-brand">经验长廊</h3>
+          {{ icon('chevron-right', 'ml-auto h-4 w-4 text-disabled transition-transform group-hover:translate-x-1 group-hover:text-brand') }}
+        </div>
+        <p class="mt-3 text-sm leading-relaxed text-muted">
+          保研、竞赛、实习、选课与转专业指南——长文结构化沉淀，AI 自动提炼精华摘要。
+        </p>
+      </div>
+    </a>
+
+    <a href="/boards/bounty" data-reveal class="bento-card group flex flex-col justify-between p-5 md:col-span-4">
+      <div>
+        <div class="flex items-center gap-3">
+          <span class="bento-icon-accent">{{ icon('gift', 'h-5 w-5') }}</span>
+          <h3 class="text-card-title text-primary group-hover:text-brand">资料求援</h3>
+          {{ icon('chevron-right', 'ml-auto h-4 w-4 text-disabled transition-transform group-hover:translate-x-1 group-hover:text-brand') }}
+        </div>
+        <p class="mt-3 text-sm leading-relaxed text-muted">
+          悬赏贡献分精准求购紧缺课件或往年笔记，响应者投稿通过后自动发放赏金。
+        </p>
+      </div>
+    </a>
+
+    {# Row 3: 7 + 5 #}
+    <a href="/library/review" data-reveal class="bento-card group flex flex-col justify-between p-6 md:col-span-7">
+      <div class="flex items-center gap-3.5">
+        <span class="bento-icon-accent">{{ icon('sparkles', 'h-6 w-6') }}</span>
+        <div class="min-w-0 flex-1">
+          <div class="flex items-center gap-2">
+            <h3 class="text-card-title text-primary group-hover:text-brand">AI 复习大纲与考点自测</h3>
+            <span class="badge badge-accent">交互判分</span>
+          </div>
+          <p class="mt-0.5 text-xs text-muted">支持按多章节提炼提纲（带 KaTeX 与打印导出）及分章节在线刷题</p>
+        </div>
+        {{ icon('arrow-right', 'h-5 w-5 text-disabled transition-transform group-hover:translate-x-1 group-hover:text-brand') }}
+      </div>
+      <p class="mt-3 text-sm leading-relaxed text-secondary">
+        考前冲刺利器：多选章节一键生成结构化复习提纲，同步开启单选交互判分与实时正确率进度条，每题附资料块原文回链。
+      </p>
+    </a>
+
+    <a href="/me" data-reveal class="bento-card group flex flex-col justify-between p-6 md:col-span-5">
+      <div class="flex items-center gap-3.5">
+        <span class="bento-icon">{{ icon('user', 'h-6 w-6') }}</span>
+        <div class="min-w-0 flex-1">
+          <h3 class="text-card-title text-primary group-hover:text-brand">个人中心</h3>
+          <p class="mt-0.5 text-xs text-muted">成长值看板、岛屿头像与自定义模型 Key</p>
+        </div>
+        {{ icon('chevron-right', 'h-4 w-4 text-disabled transition-transform group-hover:translate-x-1 group-hover:text-brand') }}
+      </div>
+      <p class="mt-3 text-sm leading-relaxed text-secondary">
+        管理个人资料、兑换每日 AI 额度、配置自有 API Key（OpenAI / DeepSeek / OpenRouter），查看历史投稿与收藏。
+      </p>
+    </a>
   </div>
 </section>
 
-{# ===== 动态流（§13）：登录态「我的动态 + 社区热帖」双栏；匿名「热帖 + 登录引导卡」 ===== #}
+{# ===== 动态流（§13）：登录态「我的动态 + 社区热帖」；匿名「社区热帖 + 登录引导卡」 ===== #}
 <!-- 动态流数据：GET /api/feed（客户端加载，交互逻辑见 /static/js/pages/index.js） -->
-<section id="feed" class="mt-12 animate-fade-up" x-data="homeFeed()" x-init="init()" :aria-busy="loading">
+<section id="feed" data-feed-url="/api/feed" class="mt-14" x-data="homeFeed()" x-init="init()" :aria-busy="loading">
   <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
-    {# 加载占位：接口返回前的骨架屏 #}
-    <div x-show="loading" x-cloak aria-busy="true"
-         class="rounded-card border border-default bg-white p-5 shadow-card lg:col-span-2">
-      <div class="skeleton h-4 w-24 rounded-md"></div>
-      <div class="mt-4 space-y-3">
-        <div class="skeleton h-4 w-2/3 rounded-md"></div>
-        <div class="skeleton h-4 w-1/2 rounded-md"></div>
-        <div class="skeleton h-4 w-3/5 rounded-md"></div>
+    {# 骨架屏占位 #}
+    <div x-show="loading" x-cloak aria-busy="true" class="card p-6 lg:col-span-2">
+      <div class="grid grid-cols-1 gap-6 md:grid-cols-2">
+        <div class="space-y-3">
+          <div class="skeleton h-4 w-28"></div>
+          <div class="skeleton h-12 w-full"></div>
+          <div class="skeleton h-12 w-5/6"></div>
+        </div>
+        <div class="space-y-3">
+          <div class="skeleton h-4 w-28"></div>
+          <div class="skeleton h-12 w-full"></div>
+          <div class="skeleton h-12 w-4/5"></div>
+        </div>
       </div>
     </div>
-    <div x-show="error" x-cloak role="alert"
-         class="rounded-lg bg-danger-soft px-4 py-3 text-sm text-danger lg:col-span-2">
+
+    <div x-show="error" x-cloak role="alert" class="status-danger flex items-center justify-between gap-3 lg:col-span-2">
       <span x-text="error"></span>
-      <button type="button" @click="init()" :disabled="loading" class="ml-2 underline hover:text-danger">重试</button>
+      <button type="button" @click="init()" :disabled="loading" class="btn btn-ghost btn-sm">重试</button>
     </div>
 
     {% if user %}
     {# 我的动态：关注课程的新上架资料 #}
-    <div x-show="!loading && !error" x-cloak
-         class="rounded-card border border-default bg-white p-5 shadow-card animate-fade-up d-80">
-      <div class="flex items-center justify-between">
-        <h2 class="font-semibold text-primary">我的动态</h2>
-        <a href="/me" class="inline-flex items-center gap-0.5 text-xs text-muted transition-colors hover:text-brand-700">我的关注 {{ icon('arrow-right', 'h-3 w-3') }}</a>
+    <div x-show="!loading && !error" x-cloak class="card p-6">
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-soft text-brand">{{ icon('bell', 'h-4 w-4') }}</span>
+          <h2 class="text-base font-bold text-primary">我的动态</h2>
+        </div>
+        <a href="/me" class="inline-flex items-center gap-1 text-xs font-semibold text-brand hover:underline">
+          <span>我的关注</span>
+          {{ icon('arrow-right', 'h-3.5 w-3.5') }}
+        </a>
       </div>
+
       <ul x-show="newResources.length" class="mt-4 divide-y divide-default">
         <template x-for="r in newResources" :key="r.id">
           <li class="py-3 first:pt-0 last:pb-0">
             <div class="flex items-start gap-3">
-              <span class="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-600">
+              <span class="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-brand">
                 {{ icon('book-open', 'h-4 w-4') }}
               </span>
-              <div class="min-w-0">
-                <a :href="r.url" class="block truncate text-sm font-medium text-primary transition-colors hover:text-brand-700"
-                   x-text="r.title"></a>
-                <p class="mt-1 text-xs text-muted">
-                  <a :href="'/courses/' + r.course_id" class="text-brand-600 transition-colors hover:text-brand-700"
-                     x-text="r.course_name"></a>
-                  <span class="mx-1">·</span><span x-text="rel(r.created_at)"></span>
+              <div class="min-w-0 flex-1">
+                <a :href="r.url" class="block truncate text-sm font-semibold text-primary transition-colors hover:text-brand" x-text="r.title"></a>
+                <p class="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted">
+                  <a :href="'/courses/' + r.course_id" class="font-medium text-brand hover:underline" x-text="r.course_name"></a>
+                  <span aria-hidden="true">·</span>
+                  <span x-text="rel(r.created_at)"></span>
                 </p>
               </div>
             </div>
           </li>
         </template>
       </ul>
-      <div x-show="!newResources.length" x-cloak class="empty-state mt-4">
-        {{ icon('folder-lines', 'mx-auto h-10 w-10 text-brand-200') }}
+
+      <div x-show="!newResources.length" x-cloak class="empty-state mt-4 py-8">
+        {{ icon('folder-lines', 'mx-auto h-10 w-10 text-muted') }}
         <p class="mt-2 text-sm text-muted">关注的课程还没有新资料</p>
-        <a href="/majors" class="mt-2 inline-flex items-center gap-0.5 text-sm text-brand-600 transition-colors hover:text-brand-700">去课程空间逛逛 {{ icon('arrow-right', 'h-3.5 w-3.5') }}</a>
+        <a href="/majors" class="btn btn-secondary btn-sm mt-3">去课程空间逛逛</a>
       </div>
     </div>
     {% endif %}
 
-    {# 社区热帖：登录/匿名共用 #}
-    <div x-show="!loading && !error" x-cloak
-         class="rounded-card border border-default bg-white p-5 shadow-card animate-fade-up d-150">
-      <div class="flex items-center justify-between">
-        <h2 class="font-semibold text-primary">社区热帖</h2>
-        <span class="text-xs text-muted">近 7 天</span>
+    {# 社区热帖：登录与匿名共用，支持 hot_fallback「社区精选」副标题 #}
+    <div x-show="!loading && !error" x-cloak class="card p-6">
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-accent-soft text-accent-strong">{{ icon('sparkles', 'h-4 w-4') }}</span>
+          <h2 class="text-base font-bold text-primary">社区热帖</h2>
+        </div>
+        <span class="badge badge-slate" x-text="hotFallback ? '社区精选' : '近 7 天'">近 7 天</span>
       </div>
+
       <ul x-show="hotPosts.length" class="mt-4 divide-y divide-default">
         <template x-for="p in hotPosts" :key="p.id">
           <li class="py-3 first:pt-0 last:pb-0">
             <div class="flex items-center gap-2">
-              <span class="shrink-0" :class="p.board === 'bounty' ? 'badge badge-accent' : 'badge badge-brand'"
-                    x-text="p.board_name"></span>
-              <a :href="p.url" class="min-w-0 truncate text-sm font-medium text-primary transition-colors hover:text-brand-700"
-                 x-text="p.title"></a>
+              <span class="shrink-0" :class="p.board === 'bounty' ? 'badge badge-accent' : 'badge badge-brand'" x-text="p.board_name"></span>
+              <a :href="p.url" class="min-w-0 flex-1 truncate text-sm font-semibold text-primary transition-colors hover:text-brand" x-text="p.title"></a>
             </div>
-            <p class="mt-1 flex items-center gap-3 text-xs text-muted">
-              <span class="inline-flex items-center gap-0.5 text-brand-600">{{ icon('arrow-up', 'h-3 w-3') }}<span x-text="p.score"></span></span>
+            <p class="mt-1.5 flex flex-wrap items-center gap-3 text-xs text-muted">
+              <span class="inline-flex items-center gap-0.5 font-medium text-brand">{{ icon('arrow-up', 'h-3 w-3') }}<span x-text="p.score"></span></span>
               <span x-text="p.comment_count + ' 评论'"></span>
               <span x-text="rel(p.created_at)"></span>
             </p>
           </li>
         </template>
       </ul>
-      <div x-show="!hotPosts.length" x-cloak class="empty-state mt-4">
-        {{ icon('comment', 'mx-auto h-10 w-10 text-brand-200') }}
-        <p class="mt-2 text-sm text-muted">最近一周还没有热帖</p>
+
+      <div x-show="!hotPosts.length" x-cloak class="empty-state mt-4 py-8">
+        {{ icon('comment', 'mx-auto h-10 w-10 text-muted') }}
+        <p class="mt-2 text-sm text-muted">最近还没有热门讨论</p>
         {% if user %}
-        <a href="/posts/new" class="mt-2 inline-flex items-center gap-0.5 text-sm text-brand-600 transition-colors hover:text-brand-700">来发第一帖 {{ icon('arrow-right', 'h-3.5 w-3.5') }}</a>
+        <a href="/posts/new" class="btn btn-secondary btn-sm mt-3">来发第一帖</a>
         {% else %}
-        <a href="/boards/qa" class="mt-2 inline-flex items-center gap-0.5 text-sm text-brand-600 transition-colors hover:text-brand-700">去板块逛逛 {{ icon('arrow-right', 'h-3.5 w-3.5') }}</a>
+        <a href="/boards/qa" class="btn btn-secondary btn-sm mt-3">去问答区看看</a>
         {% endif %}
       </div>
     </div>
 
     {% if not user %}
-    {# 匿名登录引导卡（静态 SSR，不依赖接口） #}
-    <div class="flex flex-col justify-center rounded-card border border-brand-100 bg-gradient-to-br from-brand-50 to-white p-5 shadow-card animate-fade-up d-300">
-      <h2 class="font-semibold text-primary">登录后解锁你的专属动态</h2>
-      <p class="mt-2 text-sm leading-relaxed text-muted">
-        关注课程后，新上架的资料会第一时间出现在「我的动态」；
-        还能使用个人知识库、AI 问答溯源与发帖互动。
+    {# 匿名登录引导卡（静态 SSR，不依赖动态流接口） #}
+    <div class="card-tinted flex flex-col justify-center p-6">
+      <span class="badge badge-brand w-fit">校园认证 · 免费开启</span>
+      <h2 class="mt-3 text-lg font-bold text-primary">登录后解锁你的专属动态</h2>
+      <p class="mt-2 text-sm leading-relaxed text-secondary">
+        关注课程后，新上架的资料会第一时间出现在「我的动态」；还能使用个人知识库、带引用溯源的 AI 问答、复习大纲生成与发帖互动。
       </p>
-      <a href="/login" class="btn btn-primary mt-4 w-fit">立即登录</a>
+      <ul class="mt-4 space-y-1.5 text-xs text-secondary">
+        <li class="flex items-center gap-2">{{ icon('check-circle', 'h-4 w-4 text-brand shrink-0') }}<span>上传私有资料自动向量化切分，支持行内引用溯源</span></li>
+        <li class="flex items-center gap-2">{{ icon('check-circle', 'h-4 w-4 text-brand shrink-0') }}<span>多章节 AI 复习提纲与交互式单选判分自测</span></li>
+      </ul>
+      <div class="mt-5 flex flex-wrap gap-3">
+        <a href="/login" class="btn btn-primary">立即登录</a>
+        <a href="/majors" class="btn btn-ghost">先逛课程空间</a>
+      </div>
     </div>
     {% endif %}
   </div>

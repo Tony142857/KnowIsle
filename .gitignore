@@ -10,6 +10,7 @@ venv/
 .ruff_cache/
 .coverage
 htmlcov/
+.config/
 .local/
 .gunicorn/
 tests/artifacts/
@@ -22,6 +23,7 @@ dist/
 build/
 client/dist/
 client/build/
+frontend/node_modules/
 
 # 备份与本地数据
 backups/

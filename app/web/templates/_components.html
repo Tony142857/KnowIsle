@@ -19,7 +19,7 @@
 <div class="empty-state bg-surface-raised py-12 sm:py-16" role="status">
   {{ illo(illustration, 'mx-auto w-24 h-24 sm:w-28 sm:h-28') }}
   <h2 class="mt-4 text-base font-semibold text-primary">{{ title }}</h2>
-  {% if description %}<p class="mx-auto mt-1 max-w-md text-sm text-muted">{{ description }}</p>{% endif %}
+  {% if description %}<p class="mx-auto mt-1.5 max-w-md text-sm leading-6 text-muted">{{ description }}</p>{% endif %}
   {% if action_href %}<a href="{{ action_href }}" class="btn btn-primary mt-5">{{ action_label }}</a>{% endif %}
 </div>
 {% endmacro %}
@@ -27,9 +27,9 @@
 {% macro pagination(page, pages, href) %}
 {% if pages > 1 %}
 <nav class="pagination mt-6 text-sm" aria-label="分页">
-  {% if page > 1 %}<a href="{{ href }}{{ page - 1 }}" class="btn-ghost">上一页</a>{% else %}<span class="text-muted" aria-disabled="true">上一页</span>{% endif %}
-  <span class="text-muted" aria-current="page">{{ page }} / {{ pages }}</span>
-  {% if page < pages %}<a href="{{ href }}{{ page + 1 }}" class="btn-ghost">下一页</a>{% else %}<span class="text-muted" aria-disabled="true">下一页</span>{% endif %}
+  {% if page > 1 %}<a href="{{ href }}{{ page - 1 }}" class="btn btn-ghost btn-sm">上一页</a>{% else %}<span class="text-muted px-3" aria-disabled="true">上一页</span>{% endif %}
+  <span class="text-muted px-3" aria-current="page">{{ page }} / {{ pages }}</span>
+  {% if page < pages %}<a href="{{ href }}{{ page + 1 }}" class="btn btn-ghost btn-sm">下一页</a>{% else %}<span class="text-muted px-3" aria-disabled="true">下一页</span>{% endif %}
 </nav>
 {% endif %}
 {% endmacro %}
@@ -59,8 +59,8 @@
 
 {% macro modal(id, title) %}
 <div id="{{ id }}" x-show="open" x-cloak role="dialog" aria-modal="true" aria-label="{{ title }}"
-     class="fixed inset-0 z-50 flex items-center justify-center modal-backdrop p-4">
-  <div class="modal-panel w-full max-w-md rounded-card bg-surface-raised p-5 shadow-lift">
+     class="fixed inset-0 z-50 flex items-center justify-center modal-backdrop p-4 animate-fade-in">
+  <div class="modal-panel w-full max-w-md rounded-card border border-strong bg-surface-elevated p-5 shadow-lift animate-scale-in">
     <h2 class="text-base font-semibold text-primary">{{ title }}</h2>
     {{ caller() }}
   </div>

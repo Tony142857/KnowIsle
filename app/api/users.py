@@ -4,6 +4,7 @@
 学号仅本人可见；公开主页只展示昵称 / 头像 / 等级 / 贡献分。
 """
 
+import re
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -18,12 +19,13 @@ from app.identity.llm_keys import delete_user_key, get_user_key, upsert_user_key
 from app.identity.quota import ensure_quota
 from app.identity.rbac import get_current_user
 from app.storage.db import get_db
-from app.storage.models import Major, ScoreLog, User
+from app.storage.models import Comment, Course, Document, Major, Post, Resource, ScoreLog, User, Vote
 
 router = APIRouter(prefix="/users", tags=["users"])
 
 LIST_DEFAULT_SIZE = 20
 LIST_MAX_SIZE = 100
+_AVATAR_WHITELIST_RE = re.compile(r"^/static/avatars/island-[1-8]\.svg$")
 
 
 def _major_brief(major: Major | None) -> dict | None:
@@ -59,6 +61,8 @@ async def get_me(
 class UpdateMeRequest(BaseModel):
     nickname: str | None = Field(default=None, min_length=2, max_length=32)
     avatar_url: str | None = Field(default=None, max_length=512)
+    grade: str | None = Field(default=None, max_length=32)
+    major_id: int | None = None
 
 
 @router.patch("/me")
@@ -67,18 +71,57 @@ async def update_me(
     user: Annotated[User, Depends(get_current_user)],
     db: Annotated[AsyncSession, Depends(get_db)],
 ):
-    """修改昵称 / 头像。昵称全站唯一。"""
-    if payload.nickname is not None and payload.nickname != user.nickname:
-        taken = (
-            await db.execute(select(User.id).where(User.nickname == payload.nickname))
-        ).scalar_one_or_none()
-        if taken is not None:
-            raise HTTPException(status_code=422, detail="昵称已被使用")
-        user.nickname = payload.nickname
-    if payload.avatar_url is not None:
-        user.avatar_url = payload.avatar_url
+    """修改昵称 / 预设头像 / 年级 / 专业；头像仅允许空值或内置群岛 SVG 白名单。"""
+    if payload.nickname is not None:
+        nickname = payload.nickname.strip()
+        if len(nickname) < 2:
+            raise HTTPException(status_code=422, detail="昵称长度需在 2~32 个字符之间")
+        if nickname != user.nickname:
+            taken = (
+                await db.execute(select(User.id).where(User.nickname == nickname))
+            ).scalar_one_or_none()
+            if taken is not None:
+                raise HTTPException(status_code=422, detail="昵称已被使用")
+            user.nickname = nickname
+
+    if "avatar_url" in payload.model_fields_set:
+        if payload.avatar_url is None or not payload.avatar_url.strip():
+            user.avatar_url = None
+        else:
+            avatar = payload.avatar_url.strip()
+            if _AVATAR_WHITELIST_RE.fullmatch(avatar) is None:
+                raise HTTPException(status_code=422, detail="仅支持内置岛屿预设头像")
+            user.avatar_url = avatar
+
+    if "grade" in payload.model_fields_set:
+        if payload.grade is None or not payload.grade.strip():
+            user.grade = None
+        else:
+            user.grade = payload.grade.strip()
+
+    major: Major | None = None
+    major_loaded = False
+    if "major_id" in payload.model_fields_set:
+        if payload.major_id is None:
+            user.major_id = None
+            major_loaded = True
+        else:
+            major = await db.get(Major, payload.major_id)
+            if major is None:
+                raise HTTPException(status_code=422, detail="专业不存在")
+            user.major_id = major.id
+            major_loaded = True
+
     await db.commit()
-    return {"id": user.id, "nickname": user.nickname, "avatar_url": user.avatar_url}
+    if not major_loaded and user.major_id:
+        major = await db.get(Major, user.major_id)
+    return {
+        "id": user.id,
+        "nickname": user.nickname,
+        "avatar_url": user.avatar_url,
+        "grade": user.grade,
+        "major": _major_brief(major),
+    }
 
 
 @router.get("/{user_id}/profile")
@@ -239,5 +282,129 @@ async def get_my_score_logs(
                 "created_at": r.created_at,
             }
             for r in rows
+        ],
+    }
+
+
+@router.get("/me/posts")
+async def get_my_posts(
+    user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+    page: int = Query(default=1, ge=1),
+    size: int = Query(default=LIST_DEFAULT_SIZE, ge=1, le=LIST_MAX_SIZE),
+):
+    """本人发布的帖子列表（排除已删除，按时间倒序分页，批量聚合评论数与投票分）。"""
+    filters = [Post.author_id == user.id, Post.status != "deleted"]
+    total = (
+        await db.execute(select(func.count()).select_from(Post).where(*filters))
+    ).scalar_one()
+    rows = (
+        await db.execute(
+            select(Post, Course.name)
+            .outerjoin(Course, Course.id == Post.course_id)
+            .where(*filters)
+            .order_by(Post.created_at.desc(), Post.id.desc())
+            .offset((page - 1) * size)
+            .limit(size)
+        )
+    ).all()
+    post_ids = [post.id for post, _course_name in rows]
+    comment_counts: dict[int, int] = {}
+    vote_scores: dict[int, int] = {}
+    if post_ids:
+        comment_counts = dict(
+            (
+                await db.execute(
+                    select(Comment.post_id, func.count())
+                    .where(Comment.post_id.in_(post_ids))
+                    .group_by(Comment.post_id)
+                )
+            ).all()
+        )
+        vote_scores = dict(
+            (
+                await db.execute(
+                    select(Vote.target_id, func.sum(Vote.value))
+                    .where(Vote.target_type == "post", Vote.target_id.in_(post_ids))
+                    .group_by(Vote.target_id)
+                )
+            ).all()
+        )
+    return {
+        "total": total,
+        "page": page,
+        "size": size,
+        "items": [
+            {
+                "id": post.id,
+                "board": post.board,
+                "title": post.title,
+                "course_id": post.course_id,
+                "course_name": course_name,
+                "tags": post.tags or [],
+                "status": post.status,
+                "view_count": post.view_count,
+                "comment_count": comment_counts.get(post.id, 0),
+                "vote_score": vote_scores.get(post.id, 0) or 0,
+                "bounty_score": post.bounty_score,
+                "has_accepted": post.accepted_comment_id is not None,
+                "has_ai_answer": post.ai_first_answer is not None,
+                "created_at": post.created_at,
+                "url": f"/posts/{post.id}",
+            }
+            for post, course_name in rows
+        ],
+    }
+
+
+@router.get("/me/resources")
+async def get_my_resources(
+    user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+    page: int = Query(default=1, ge=1),
+    size: int = Query(default=LIST_DEFAULT_SIZE, ge=1, le=LIST_MAX_SIZE),
+):
+    """本人投稿的公共资源列表（含全部审核状态，按时间倒序分页）。"""
+    total = (
+        await db.execute(
+            select(func.count()).select_from(Resource).where(Resource.uploader_id == user.id)
+        )
+    ).scalar_one()
+    rows = (
+        await db.execute(
+            select(Resource, Course.name, Document.file_type)
+            .join(Course, Course.id == Resource.course_id)
+            .join(Document, Document.id == Resource.document_id)
+            .where(Resource.uploader_id == user.id)
+            .order_by(Resource.created_at.desc(), Resource.id.desc())
+            .offset((page - 1) * size)
+            .limit(size)
+        )
+    ).all()
+    return {
+        "total": total,
+        "page": page,
+        "size": size,
+        "items": [
+            {
+                "id": resource.id,
+                "document_id": resource.document_id,
+                "title": resource.title,
+                "description": resource.description,
+                "course_id": resource.course_id,
+                "course_name": course_name,
+                "chapter_id": resource.chapter_id,
+                "file_type": file_type,
+                "review_status": resource.review_status,
+                "rating": float(resource.rating) if resource.rating is not None else None,
+                "rating_count": resource.rating_count,
+                "download_count": resource.download_count,
+                "fav_count": resource.fav_count,
+                "download_cost": resource.download_cost,
+                "approved_at": resource.approved_at,
+                "created_at": resource.created_at,
+                "url": f"/resources/{resource.id}",
+            }
+            for resource, course_name, file_type in rows
         ],
     }

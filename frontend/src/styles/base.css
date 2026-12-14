@@ -1,0 +1,250 @@
+/* 全局基础排版、画布纹理、可访问性与降级规则 */
+* {
+  box-sizing: border-box;
+}
+
+html {
+  min-width: 0;
+  scroll-padding-top: 5rem;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background-color: var(--surface-page);
+  background-image:
+    radial-gradient(62rem 36rem at 12% -6%, var(--aura-primary), transparent 68%),
+    radial-gradient(48rem 32rem at 90% 8%, var(--aura-secondary), transparent 66%),
+    radial-gradient(circle, var(--grid-dot) 1px, transparent 1px);
+  background-size: auto, auto, 24px 24px;
+  color: var(--text-primary);
+  font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "PingFang SC",
+    "HarmonyOS Sans SC", "MiSans", "Microsoft YaHei UI", "Noto Sans CJK SC", sans-serif;
+  font-size: 0.9375rem;
+  line-height: 1.75;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+}
+
+html.theme-transition *,
+html.theme-transition *::before,
+html.theme-transition *::after {
+  transition-property: background-color, border-color, color, fill, stroke, box-shadow !important;
+  transition-duration: 200ms !important;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+button,
+[role="button"],
+.btn,
+.page-tab,
+.pagination > * {
+  min-height: 2.75rem;
+}
+
+button:disabled,
+[aria-disabled="true"] {
+  cursor: not-allowed;
+}
+
+a,
+button,
+input,
+select,
+textarea,
+summary {
+  -webkit-tap-highlight-color: transparent;
+}
+
+img,
+svg {
+  max-width: 100%;
+}
+
+code,
+pre,
+.font-mono {
+  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  overflow-wrap: anywhere;
+}
+
+dd,
+dt,
+.num,
+.stat-value,
+.stat-num,
+table {
+  font-variant-numeric: tabular-nums;
+}
+
+[x-cloak] {
+  display: none !important;
+}
+
+.skip-link {
+  position: fixed;
+  top: 0.625rem;
+  left: 0.625rem;
+  z-index: 100;
+  transform: translateY(-160%);
+  border-radius: 0.625rem;
+  background: var(--brand);
+  padding: 0.625rem 1rem;
+  color: var(--text-on-brand);
+  font-weight: 600;
+  box-shadow: var(--shadow-lift);
+}
+
+.skip-link:focus {
+  transform: translateY(0);
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}
+
+main:focus {
+  outline: none;
+}
+
+/* 细滚动条 */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--brand-bright);
+}
+
+/* 关键动画 */
+@keyframes fade-up {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes scale-in {
+  from { opacity: 0; transform: scale(0.96); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+@keyframes shimmer {
+  100% { transform: translateX(100%); }
+}
+
+@keyframes pulse-dot {
+  0%, 80%, 100% { opacity: 0.28; transform: scale(0.85); }
+  40% { opacity: 1; transform: scale(1); }
+}
+
+@keyframes zy-spin {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes toast-bar {
+  from { transform: scaleX(1); }
+  to { transform: scaleX(0); }
+}
+
+@keyframes float-soft {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@media (forced-colors: active) {
+  .card,
+  .card-tinted,
+  .bento-card,
+  .glass-panel,
+  .surface,
+  .surface-inset,
+  .cmd-palette,
+  .nav-dropdown-panel,
+  .input-base,
+  .btn,
+  .badge,
+  .empty-state {
+    border: 1px solid CanvasText;
+    box-shadow: none;
+  }
+  .btn-primary,
+  .btn-danger,
+  .page-tab[aria-selected="true"] {
+    border: 2px solid ButtonText;
+  }
+  :focus-visible {
+    outline: 3px solid Highlight;
+  }
+  .skeleton,
+  .skeleton::after {
+    animation: none;
+    background: Canvas;
+  }
+}
+
+@media print {
+  header,
+  footer,
+  #flash,
+  #zy-toasts,
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+  .print-outline-only #main-content * {
+    visibility: hidden;
+  }
+  .print-outline-only #review-outline-print,
+  .print-outline-only #review-outline-print * {
+    visibility: visible;
+  }
+  .print-outline-only #review-outline-print {
+    position: absolute;
+    inset: 0 auto auto 0;
+    width: 100%;
+    border: 0;
+    background: #ffffff;
+    color: #000000;
+  }
+}

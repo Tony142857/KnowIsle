@@ -11,7 +11,7 @@ from pathlib import Path
 
 import webview
 
-__version__ = "1.4.0"
+__version__ = "1.5.0"
 
 # 冻结（PyInstaller one-folder）时 settings.json 与 exe 同级；源码运行时与 main.py 同级
 _BASE_DIR = Path(sys.executable).parent if getattr(sys, "frozen", False) else Path(__file__).parent

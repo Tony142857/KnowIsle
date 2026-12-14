@@ -6,31 +6,32 @@
 {% block title %}协审工作台 · 知屿 KnowIsle{% endblock %}
 
 {% block head %}
-{# 页面脚本须在 Alpine（defer）启动前执行：head 块内同步加载，勿加 defer #}
 <script src="/static/js/pages/review.js"></script>
 {% endblock %}
 
 {% block content %}
 {{ page_header('协审工作台',
                subtitle='公共库投稿的协审任务：查看预检结果与在线预览后提交你的意见',
-               icon='clipboard') }}
+               icon='clipboard',
+               eyebrow='协作治理 · 质量把关') }}
 
-<div class="flex flex-col lg:flex-row gap-6">
+<div class="flex flex-col gap-6 lg:flex-row">
   {# 任务队列（服务端 query 参数 ?task= 选中）；链接带 id 供裁决成功后局部移除 #}
-  <aside class="lg:w-72 shrink-0">
-    <div class="card overflow-hidden">
-      <h2 class="border-b border-default px-4 py-3 text-sm font-semibold text-primary">
-        待审任务 <span id="review-queue-count" class="text-xs font-normal text-muted">{{ tasks|length }} 条</span>
-      </h2>
+  <aside class="shrink-0 lg:w-72">
+    <div class="bento-card overflow-hidden">
+      <div class="flex items-center justify-between border-b border-default px-4 py-3.5">
+        <h2 class="text-sm font-semibold text-primary">待审任务</h2>
+        <span id="review-queue-count" class="badge badge-slate tabular-nums">{{ tasks|length }} 条</span>
+      </div>
       {% if tasks %}
       <ul class="divide-y divide-default">
         {% for t in tasks %}
         <li>
           <a href="/review?task={{ t.task_id }}" id="task-link-{{ t.task_id }}"
              class="block px-4 py-3 transition-colors
-                    {{ 'bg-brand-50 ring-1 ring-inset ring-brand-200' if selected and selected.task_id == t.task_id else 'hover:bg-surface-inset' }}">
+                    {{ 'border-l-2 border-brand-border bg-brand-soft' if selected and selected.task_id == t.task_id else 'hover:bg-surface-inset' }}">
             <p class="truncate text-sm font-medium text-primary">{{ t.resource.title }}</p>
-            <p class="mt-0.5 flex items-center justify-between text-xs text-muted">
+            <p class="mt-1 flex items-center justify-between gap-2 text-xs text-muted">
               <span class="truncate">{{ t.resource.course_name }}</span>
               <span class="shrink-0" x-data
                     x-init="$el.textContent = ZY.relTime('{{ t.created_at.isoformat() }}')"
@@ -47,102 +48,100 @@
   </aside>
 
   {# 任务详情 #}
-  <section class="flex-1 min-w-0">
+  <section class="min-w-0 flex-1">
     {% if not selected %}
-    <div class="empty-state py-16">
+    <div class="empty-state bg-surface-raised py-16 animate-fade-up">
       {{ illo('inbox', 'mx-auto w-28 h-28') }}
       {% if tasks %}
-      <p class="mt-4 text-secondary">从左侧选择一条任务开始协审</p>
-      <a href="/review?task={{ tasks[0].task_id }}" class="btn btn-primary mt-4">开始协审第一条</a>
+      <p class="mt-4 text-base font-semibold text-primary">从左侧选择一条任务开始协审</p>
+      <a href="/review?task={{ tasks[0].task_id }}" class="btn btn-primary mt-5">开始协审第一条</a>
       {% else %}
-      <p class="mt-4 text-secondary">你的协审队列是空的</p>
-      <p class="mt-1 text-sm text-muted">有新的投稿指派给你时会出现在这里。</p>
-      <a href="/majors" class="btn btn-secondary mt-4">去课程空间逛逛</a>
+      <p class="mt-4 text-base font-semibold text-primary">你的协审队列是空的</p>
+      <p class="mt-1.5 text-sm text-muted">有新的投稿指派给你时会出现在这里。</p>
+      <a href="/majors" class="btn btn-secondary mt-5">去课程空间逛逛</a>
       {% endif %}
     </div>
     {% else %}
-    <div x-data="coVerdict({{ selected.task_id }}, {{ selected.preview_url|tojson }})">
+    <div x-data='coVerdict({{ selected.task_id }}, {{ selected.preview_url|tojson }})' class="space-y-4">
       {# 资源信息 #}
-      <div class="card p-4">
-        <div class="flex flex-wrap items-center gap-3">
+      <div class="bento-card p-5 animate-fade-up">
+        <div class="flex flex-wrap items-center gap-2.5">
           <h2 class="text-lg font-semibold text-primary">{{ selected.resource.title }}</h2>
           <span class="badge badge-slate">
             {{ {'pdf_textbook': 'PDF 教材', 'ppt': 'PPT', 'word': 'Word', 'markdown': 'Markdown'}.get(selected.doc.file_type, selected.doc.file_type) }}
           </span>
         </div>
-        <p class="mt-1 text-sm text-muted">
-          投稿到 <a href="/courses/{{ selected.resource.course_id }}" class="text-brand-600 hover:underline">{{ selected.course_name }}</a>
+        <p class="mt-1.5 text-sm text-muted">
+          投稿到 <a href="/courses/{{ selected.resource.course_id }}" class="font-medium text-brand-text hover:underline">{{ selected.course_name }}</a>
           {% if selected.chapter_title %} · {{ selected.chapter_title }}{% endif %}
           · <span x-data x-init="$el.textContent = ZY.relTime('{{ selected.created_at.isoformat() }}')"
                   title="{{ selected.created_at.strftime('%Y-%m-%d %H:%M') }}">{{ selected.created_at.strftime('%Y-%m-%d %H:%M') }}</span> 投稿
         </p>
         {% if selected.resource.description %}
-        <p class="mt-2 whitespace-pre-wrap text-sm text-secondary">{{ selected.resource.description }}</p>
+        <p class="mt-2.5 whitespace-pre-wrap text-sm leading-6 text-secondary">{{ selected.resource.description }}</p>
         {% endif %}
-        <p class="mt-2 text-xs text-muted">源文件：{{ selected.doc.file_name }}</p>
+        <p class="mt-2.5 text-xs text-muted">源文件：<span class="font-mono">{{ selected.doc.file_name }}</span></p>
       </div>
 
       {# 预检结果 #}
-      <div class="mt-4">{{ precheck_panel(selected.precheck) }}</div>
+      <div>{{ precheck_panel(selected.precheck) }}</div>
 
-      {# 已有协审意见（时间线样式：左侧竖线 + 裁决色圆点图标） #}
+      {# 已有协审意见（时间线样式：左侧竖线 + 双主题 .timeline-dot-*） #}
       {% if selected.records %}
-      <div class="card mt-4 p-4">
+      <div class="bento-card p-5">
         <h3 class="text-sm font-semibold text-primary">已提交意见</h3>
-        <ol class="mt-3 space-y-3 border-l-2 border-default pl-4">
+        <ol class="mt-3.5 space-y-3 border-l-2 border-default pl-4">
           {% for r in selected.records %}
           <li class="relative text-xs text-secondary">
-            <span class="absolute -left-[27px] -top-0.5 flex h-5 w-5 items-center justify-center rounded-full ring-2 ring-white
-                         {{ 'bg-brand-500' if r.verdict == 'approve' else 'bg-danger' }}"
+            <span class="absolute -left-[27px] -top-0.5 flex h-5 w-5 items-center justify-center {{ 'timeline-dot-approve' if r.verdict == 'approve' else 'timeline-dot-reject' }}"
                   aria-hidden="true">
               {{ icon('check' if r.verdict == 'approve' else 'x', 'w-3 h-3 text-white') }}
             </span>
-            <span class="rounded px-1.5 py-0.5
-                         {{ 'bg-brand-50 text-brand-700' if r.verdict == 'approve' else 'bg-danger-soft text-danger' }}">
+            <span class="badge {{ 'badge-brand' if r.verdict == 'approve' else 'badge-danger' }}">
               {{ '通过' if r.verdict == 'approve' else '驳回' }}
             </span>
-            <span class="ml-1 text-muted">{{ r.reviewer }}</span>
-            {% if r.comment %}<span class="ml-1">：{{ r.comment }}</span>{% endif %}
+            <span class="ml-1.5 font-medium text-primary">{{ r.reviewer }}</span>
+            {% if r.comment %}<span class="ml-1 text-secondary">：{{ r.comment }}</span>{% endif %}
           </li>
           {% endfor %}
         </ol>
       </div>
       {% endif %}
 
-      {# 在线预览：word/ppt 转换未完成时后端返回 409 JSON，检测后显示「预览生成中」；加载期骨架屏 #}
-      <div class="card mt-4 p-4">
+      {# 在线预览 #}
+      <div class="bento-card p-5">
         <h3 class="text-sm font-semibold text-primary">在线预览</h3>
-        <div x-show="previewFailed" x-cloak role="status" class="empty-state mt-3 py-12 text-sm">
+        <div x-show="previewFailed" x-cloak role="status" class="empty-state bg-surface-raised mt-3 py-12 text-sm">
           <p x-text="previewMessage"></p>
           <button type="button" @click="loadPreview()" class="btn btn-secondary mt-3">立即重试</button>
         </div>
         <div x-show="!previewFailed" class="relative mt-3" :aria-busy="previewLoading">
-          <div x-show="previewLoading" class="skeleton absolute inset-0 z-10 rounded-lg"></div>
+          <div x-show="previewLoading" class="skeleton absolute inset-0 z-10 rounded-xl"></div>
           <template x-if="previewUrl"><iframe :src="previewUrl" @load="checkPreview($event)"
-                  class="h-[36rem] w-full rounded-lg border border-default bg-surface-inset" title="资源预览"></iframe></template>
+                  class="h-[36rem] w-full rounded-xl border border-default bg-surface-inset" title="资源预览"></iframe></template>
         </div>
       </div>
 
-      {# 裁决表单（按钮层级：通过实心 brand / 驳回实心 red） #}
-      <div class="card mt-4 p-4" :aria-busy="loading">
+      {# 裁决表单 #}
+      <div class="bento-card p-5" :aria-busy="loading">
         <h3 class="text-sm font-semibold text-primary">我的协审意见</h3>
         <p x-show="error" x-text="error" x-cloak role="alert"
-           class="mt-2 rounded bg-danger-soft px-3 py-2 text-sm text-danger"></p>
+           class="mt-2.5 rounded-lg border border-danger-border bg-danger-soft px-3.5 py-2 text-sm text-danger"></p>
         <p x-show="result" x-cloak
-           class="mt-2 rounded bg-brand-50 px-3 py-2 text-sm text-brand-700">
+           class="mt-2.5 rounded-lg border border-brand-border bg-brand-soft px-3.5 py-2 text-sm text-brand-text">
           <span x-text="result"></span>（即将跳转到下一任务）
         </p>
         <textarea x-model="comment" rows="3" placeholder="审核意见（驳回时必填理由）"
                   aria-label="审核意见" :disabled="submitted"
                   class="input-base mt-3"></textarea>
-        <div class="mt-3 flex gap-2">
+        <div class="mt-3.5 flex gap-2.5">
           <button @click="submit('approve')" :disabled="loading || submitted"
-                  class="rounded-md bg-brand-600 px-4 py-2 text-sm text-white transition-colors hover:bg-brand-700 disabled:opacity-50">
-            通过
+                  class="btn btn-primary">
+            {{ icon('check', 'w-4 h-4') }}<span>通过</span>
           </button>
           <button @click="submit('reject')" :disabled="loading || submitted"
                   class="btn btn-danger">
-            驳回
+            {{ icon('x', 'w-4 h-4') }}<span>驳回</span>
           </button>
         </div>
       </div>
@@ -150,5 +149,4 @@
     {% endif %}
   </section>
 </div>
-
 {% endblock %}

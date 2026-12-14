@@ -60,6 +60,40 @@
     };
   }
 
+  // 管理后台首屏 KPI 概览：并发汇总终审队列、协审中、待审批课程与待处理举报
+  function adminOverview() {
+    return {
+      loading: false,
+      loaded: false,
+      error: '',
+      finalPending: null,
+      coPending: null,
+      coursesPending: null,
+      reportsOpen: null,
+      onTab(tab) { if (tab === 'review' && !this.loaded && !this.loading) this.load(); },
+      async load() {
+        this.loading = true; this.error = '';
+        try {
+          const [tasksRes, coursesRes, reportsRes] = await Promise.all([
+            ZY.api.get('/api/admin/review/tasks'),
+            ZY.api.get('/api/admin/courses?status=pending&page=1&size=1'),
+            ZY.api.get('/api/admin/reports?status=open&page=1&size=1'),
+          ]);
+          const tasks = (tasksRes && tasksRes.items) || [];
+          this.finalPending = tasks.filter(t => t.stage === 'final').length;
+          this.coPending = tasks.filter(t => t.stage === 'co_review').length;
+          this.coursesPending = Number((coursesRes && coursesRes.total) || 0);
+          this.reportsOpen = Number((reportsRes && reportsRes.total) || 0);
+          this.loaded = true;
+        } catch (e) {
+          this.error = e.message;
+        } finally {
+          this.loading = false;
+        }
+      },
+    };
+  }
+
   // 专业批量导入：优先按 JSON 解析，失败按逐行「名称,代码」解析
   function majorImport() {
     return {
@@ -341,15 +375,79 @@
     };
   }
 
-  // 运营看板（v0.8）：GET /api/admin/dashboard → 指标卡组 + 近 7 天趋势折线
-  // 切到该 Tab 时父级派发 admin:dashboard 事件，此处首次 fetch 并初始化图表
-  // （x-show 隐藏容器尺寸为 0，ECharts 必须在 Tab 可见后的 nextTick 初始化）
+  let chartThemesRegistered = false;
+  function currentChartTheme() {
+    return document.documentElement && document.documentElement.dataset &&
+      document.documentElement.dataset.theme === 'dark'
+      ? 'knowisle-dark'
+      : 'knowisle-light';
+  }
+
+  function registerChartThemes() {
+    if (chartThemesRegistered || typeof echarts === 'undefined' || typeof echarts.registerTheme !== 'function') return;
+    chartThemesRegistered = true;
+    echarts.registerTheme('knowisle-light', {
+      color: ['#057a55', '#10b981', '#c27803'],
+      backgroundColor: 'transparent',
+      textStyle: {color: '#364d5a'},
+      legend: {textStyle: {color: '#364d5a'}},
+      categoryAxis: {
+        axisLine: {lineStyle: {color: '#d6e2dc'}},
+        axisLabel: {color: '#526a75'},
+        splitLine: {show: false},
+      },
+      valueAxis: {
+        axisLine: {show: false},
+        axisLabel: {color: '#526a75'},
+        splitLine: {lineStyle: {color: '#ebf1ee', type: 'dashed'}},
+      },
+      tooltip: {backgroundColor: '#ffffff', borderColor: '#d6e2dc', textStyle: {color: '#0f212b'}},
+    });
+    echarts.registerTheme('knowisle-dark', {
+      color: ['#34d399', '#38bdf8', '#f5b74f'],
+      backgroundColor: 'transparent',
+      textStyle: {color: '#b4cad6'},
+      legend: {textStyle: {color: '#b4cad6'}},
+      categoryAxis: {
+        axisLine: {lineStyle: {color: 'rgba(148,194,182,0.22)'}},
+        axisLabel: {color: '#84a2b0'},
+        splitLine: {show: false},
+      },
+      valueAxis: {
+        axisLine: {show: false},
+        axisLabel: {color: '#84a2b0'},
+        splitLine: {lineStyle: {color: 'rgba(148,194,182,0.1)', type: 'dashed'}},
+      },
+      tooltip: {backgroundColor: '#142736', borderColor: 'rgba(148,194,182,0.28)', textStyle: {color: '#eaf4f0'}},
+    });
+  }
+
+  function areaFill(lightRgbaTop, darkRgbaTop) {
+    const top = currentChartTheme() === 'knowisle-dark' ? darkRgbaTop : lightRgbaTop;
+    if (typeof echarts !== 'undefined' && echarts.graphic && typeof echarts.graphic.LinearGradient === 'function') {
+      return new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+        {offset: 0, color: top},
+        {offset: 1, color: 'rgba(0,0,0,0)'},
+      ]);
+    }
+    return top;
+  }
+
+  // 运营看板（v0.8 / v1.5 双主题增强）：GET /api/admin/dashboard → 指标卡组 + 近 7 天渐变趋势折线
+  // 切到该 Tab 时父级派发 admin:tab 事件，此处首次 fetch 并初始化图表；主题切换时自动重绘。
   function adminDashboard() {
     return {
-      inited: false, loading: false, error: '', data: null, chart: null, resizeHandler: null,
+      inited: false, loading: false, error: '', data: null, chart: null, resizeHandler: null, themeHandler: null,
       init() {
         this.resizeHandler = () => { if (this.chart) this.chart.resize(); };
+        this.themeHandler = () => {
+          if (!this.chart || !this.data) return;
+          if (typeof this.chart.dispose === 'function') this.chart.dispose();
+          this.chart = null;
+          this.$nextTick(() => this.renderChart());
+        };
         window.addEventListener('resize', this.resizeHandler);
+        window.addEventListener('zy:theme-change', this.themeHandler);
       },
       onTab(tab) {
         if (tab !== 'dashboard') return;
@@ -376,20 +474,41 @@
       renderChart() {
         const el = this.$refs.trendChart;
         if (!el || typeof echarts === 'undefined' || !this.data) return;
-        if (!this.chart) this.chart = echarts.init(el);
+        registerChartThemes();
+        const themeName = currentChartTheme();
+        if (!this.chart) this.chart = echarts.init(el, themeName);
         const t = this.data.trend || {};
         this.chart.setOption({
-          // 翡翠绿主色 + 琥珀点缀（brand-600 / brand-400 / accent-500）
-          color: ['#059669', '#34d399', '#dd9424'],
+          animation: !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches),
+          animationDuration: 300,
+          animationDurationUpdate: 200,
+          color: themeName === 'knowisle-dark'
+            ? ['#34d399', '#38bdf8', '#f5b74f']
+            : ['#057a55', '#10b981', '#c27803'],
           tooltip: {trigger: 'axis'},
           legend: {data: ['问答', '发帖', '上传']},
-          grid: {left: 48, right: 16, top: 32, bottom: 24},
-          xAxis: {type: 'category', data: t.days || []},
+          grid: {left: 48, right: 16, top: 36, bottom: 26},
+          xAxis: {type: 'category', boundaryGap: false, data: t.days || []},
           yAxis: {type: 'value', minInterval: 1},
           series: [
-            {name: '问答', type: 'line', smooth: true, data: t.qa || []},
-            {name: '发帖', type: 'line', smooth: true, data: t.posts || []},
-            {name: '上传', type: 'line', smooth: true, data: t.uploads || []},
+            {
+              name: '问答', type: 'line', smooth: true, showSymbol: false,
+              lineStyle: {width: 2.5},
+              areaStyle: {color: areaFill('rgba(5,122,85,0.22)', 'rgba(52,211,153,0.26)')},
+              data: t.qa || [],
+            },
+            {
+              name: '发帖', type: 'line', smooth: true, showSymbol: false,
+              lineStyle: {width: 2.5},
+              areaStyle: {color: areaFill('rgba(16,185,129,0.16)', 'rgba(56,189,248,0.22)')},
+              data: t.posts || [],
+            },
+            {
+              name: '上传', type: 'line', smooth: true, showSymbol: false,
+              lineStyle: {width: 2.5},
+              areaStyle: {color: areaFill('rgba(194,120,3,0.16)', 'rgba(245,183,79,0.20)')},
+              data: t.uploads || [],
+            },
           ],
         });
       },
@@ -397,6 +516,7 @@
   }
 
   window.adminTabs = adminTabs;
+  window.adminOverview = adminOverview;
   window.majorImport = majorImport;
   window.adminCourses = adminCourses;
   window.createCourse = createCourse;

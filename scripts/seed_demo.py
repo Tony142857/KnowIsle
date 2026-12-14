@@ -18,8 +18,10 @@
 
 import argparse
 import asyncio
+import hashlib
 import os
 import sys
+from datetime import UTC, datetime
 from pathlib import Path
 
 from sqlalchemy import and_, delete, func, or_, select
@@ -29,12 +31,21 @@ from app.community.bounty import SCORE_BOUNTY_ESCROW
 from app.community.comments import SCORE_ANSWER_ACCEPTED, decide_accept_score
 from app.community.experience import SCORE_POST_FEATURED, build_experience_content
 from app.config import get_settings
+from app.core.chunking import semantic_splitter
+from app.core.embeddings import get_embedding
+from app.core.indexing import EMBED_BATCH, index_document_chunks, invalidate_document_index
+from app.core.parser import parse_by_file_type
+from app.core.retrieval.coarse import COLLECTION_SUMMARIES
+from app.core.retrieval.fine import invalidate_bm25
+from app.core.structure import tree_builder
 from app.identity.growth import level_for_score
+from app.storage import object_store
 from app.storage.db import SessionLocal
 from app.storage.models import (
     AiQuota,
     AuthIdentity,
     Chapter,
+    Chunk,
     Comment,
     Course,
     CreditLog,
@@ -47,12 +58,14 @@ from app.storage.models import (
     QaLog,
     Report,
     Resource,
+    ResourceRating,
     ReviewRecord,
     ScoreLog,
     Semester,
     User,
     Vote,
 )
+from app.storage.vector_store import COLLECTION_PUBLIC, get_vector_store
 from scripts.init_majors import import_majors, parse_csv
 
 MAJORS_CSV = Path(__file__).resolve().parent / "majors.example.csv"
@@ -429,6 +442,245 @@ def plan_score_effects() -> list[dict]:
                 })
     return effects
 
+
+# ---------------------------------------------------------------------------
+# --with-materials 演示公共课件、关注与示例问答历史（仅显式传入时写入）
+# ---------------------------------------------------------------------------
+
+DEMO_MATERIAL_PREFIX = "demo-seed/"
+
+DEMO_MATERIALS = [
+    {
+        "course": "数据结构",
+        "chapter": "树与二叉树",
+        "uploader": "20260201",
+        "title": "数据结构 · 二叉树遍历与线索化精讲",
+        "description": "系统梳理递归/非递归遍历、中序线索化改造、渐近复杂度分析与核心代码模板。",
+        "file_name": "demo-ds-binary-tree.md",
+        "storage_key": f"{DEMO_MATERIAL_PREFIX}demo-ds-binary-tree.md",
+        "download_count": 42,
+        "ratings": [("20260001", 5), ("20260101", 5)],
+        "chapter_summary": (
+            "本讲围绕树与二叉树展开，对比递归遍历与基于显式栈的非递归先序/中序/后序遍历，"
+            "阐述中序线索化指针重利用方法，并推导 O(n) 时间与 O(h) 空间复杂度公式。"
+        ),
+        "content": (
+            "# 树与二叉树\n\n"
+            "## 二叉树遍历的统一框架\n\n"
+            "二叉树是递归定义的非线性结构，每个结点至多包含左右两棵子树。先序遍历按「根-左-右」"
+            "访问，中序按「左-根-右」访问（对二叉搜索树输出有序序列），后序按「左-右-根」访问"
+            "（适合子树汇总与析构回收）。对含 $n$ 个结点的非空二叉树，共有 $2n$ 个指针域，"
+            "其中恰好 $n-1$ 个用于连接子结点，其余 $n+1$ 个为空链域。\n\n"
+            "$$T(n) = T(k) + T(n - k - 1) + \\Theta(1) = \\Theta(n)$$\n\n"
+            "设二叉树高度为 $h$，递归遍历依赖系统调用栈，额外空间复杂度为 $O(h)$。"
+            "在平衡二叉树上 $h = \\lfloor \\log_2 n \\rfloor + 1$，故空间复杂度为 $O(\\log n)$；"
+            "当树退化为单支链时 $h = n$，最坏空间复杂度上升至 $O(n)$，此时往往需要改为显式栈或线索化。\n\n"
+            "## 非递归栈实现与后序反转技巧\n\n"
+            "非递归实现的核心是用用户态显式栈模拟系统函数栈帧的压栈与回溯时机。"
+            "先序与中序均只需一次顺左链下潜循环：先序在入栈时输出结点，中序在出栈回溯时输出结点。"
+            "后序遍历若直接用单栈需记录上一次访问的右子结点 `prev`；考场中更稳妥的做法是"
+            "按「根-右-左」镜像先序遍历后再反转结果列表。\n\n"
+            "```python\n"
+            "def postorder_iterative(root):\n"
+            "    if root is None:\n"
+            "        return []\n"
+            "    stack, output = [root], []\n"
+            "    while stack:\n"
+            "        node = stack.pop()\n"
+            "        output.append(node.val)\n"
+            "        if node.left is not None:\n"
+            "            stack.append(node.left)\n"
+            "        if node.right is not None:\n"
+            "            stack.append(node.right)\n"
+            "    return output[::-1]\n"
+            "```\n\n"
+            "## 线索二叉树与卡特兰计数分析\n\n"
+            "线索二叉树利用前文提到的 $n+1$ 个空链域存放特定遍历次序下的前驱或后继指针，"
+            "从而消除栈开销并实现 $O(1)$ 空间线索遍历。为区分孩子指针与线索指针，"
+            "结点中需增设布尔标志位 `ltag` 与 `rtag`：当标志为 0 时指向左/右孩子，为 1 时指向前驱/后继。\n\n"
+            r"$$C_n = \frac{1}{n+1}\binom{2n}{n}$$" + "\n\n"
+            "具有 $n$ 个不同结点的二叉树共有卡特兰数 $C_n$ 种形态；给定先序与中序序列（或后序与中序序列）"
+            "可以唯一重构整棵二叉树，但仅给定先序与后序序列无法在一般情形下区分单支左子树与单支右子树。\n\n"
+            "```cpp\n"
+            "struct ThreadNode {\n"
+            "    int val;\n"
+            "    ThreadNode *left, *right;\n"
+            "    int ltag, rtag;\n"
+            "};\n"
+            "// Morris traversal keeps auxiliary space strictly O(1)\n"
+            "void inthread(ThreadNode* p, ThreadNode*& pre) {\n"
+            "    if (!p) return;\n"
+            "    inthread(p->left, pre);\n"
+            "    if (!p->left) { p->left = pre; p->ltag = 1; }\n"
+            "    if (pre && !pre->right) { pre->right = p; pre->rtag = 1; }\n"
+            "    pre = p;\n"
+            "    inthread(p->right, pre);\n"
+            "}\n"
+            "```\n"
+        ),
+    },
+    {
+        "course": "计算机网络",
+        "chapter": "传输层",
+        "uploader": "20260101",
+        "title": "计算机网络 · TCP 拥塞控制与三次握手",
+        "description": "精讲 TCP 三次握手 ISN 协商、历史失效连接拒止、四阶段拥塞控制及 BDP 吞吐率分析。",
+        "file_name": "demo-cn-tcp-congestion.md",
+        "storage_key": f"{DEMO_MATERIAL_PREFIX}demo-cn-tcp-congestion.md",
+        "download_count": 58,
+        "ratings": [("20260001", 5), ("20260102", 4)],
+        "chapter_summary": (
+            "本讲解析传输层 TCP 协议关键机制，涵盖三次握手双向确认 ISN 与防御失效连接原因、"
+            "慢开始/拥塞避免/快重传/快恢复窗口演化规律，以及时延带宽积与丢包吞吐量模型。"
+        ),
+        "content": (
+            "# 传输层\n\n"
+            "## TCP 三次握手与初始序列号协商\n\n"
+            "TCP 提供面向连接、全双工、可靠有序的字节流传输服务。三次握手的本质是完成双方初始序列号 "
+            "`ISN` 与收发能力的**双向确认**：第一次握手（`SYN=1, seq=x`）表明客户端发送正常；"
+            "第二次握手（`SYN=1, ACK=1, seq=y, ack=x+1`）同时确认客户端序列号并通告服务端 `ISN`；"
+            "第三次握手（`ACK=1, seq=x+1, ack=y+1`）让服务端确信客户端已收到 `y`。\n\n"
+            "若退化为两次握手，当客户端早先发出的滞留旧 `SYN` 突然到达服务端时，服务端会误以为"
+            "发起新连接并立即分配缓存资源进入 `ESTABLISHED` 状态；而第三次握手使客户端能发送 `RST` "
+            "主动拒绝幽灵连接，避免服务端资源长期空耗。\n\n"
+            "## 拥塞窗口演化与四阶段控制策略\n\n"
+            "发送方维护拥塞窗口 $cwnd$ 与慢开始门限 $ssthresh$，实际发送窗口取流量控制窗口 $rwnd$ "
+            "与 $cwnd$ 较小者。连接初期执行慢开始：每收到一个正常 `ACK` 确认便增长 1 个 `MSS`，"
+            "使 $cwnd$ 按轮次从 $1, 2, 4, 8$ 呈指数增长；一旦达到 $ssthresh$ 即切入拥塞避免，"
+            "每个往返时延 $RTT$ 内仅线性增加约 1 个 `MSS`。\n\n"
+            "当连续收到 3 个冗余重复 `ACK` 时判定为轻度拥塞，触发快重传并进入快恢复："
+            "$ssthresh$ 减半为当前 $cwnd / 2$，新 $cwnd$ 直接从新门限起步继续线性探测；"
+            "若发生重传计时器超时（`RTO`），则判定为重度拥塞，将 $ssthresh$ 减半后把 $cwnd$ 重置为 1。\n\n"
+            "## 吞吐量模型与窗口模拟器实现\n\n"
+            "要打满带宽为 $B$、往返时延为 $RTT$ 的链路，窗口规模至少需达到时延带宽积 `BDP`；"
+            "在随机丢包率 $p$ 下的稳态 TCP 吞吐率近似遵循平方根反比定律：\n\n"
+            r"$$BDP = B \times RTT, \qquad \overline{T} \approx \frac{1.22 \cdot MSS}{RTT \sqrt{p}}$$"
+            + "\n\n"
+            "```python\n"
+            "def simulate_tcp(rounds, timeout_rounds=None, dup_ack_rounds=None):\n"
+            "    timeout_rounds = set(timeout_rounds or [])\n"
+            "    dup_ack_rounds = set(dup_ack_rounds or [])\n"
+            "    cwnd, ssthresh, trace = 1, 16, []\n"
+            "    for r in range(1, rounds + 1):\n"
+            "        trace.append((r, cwnd, ssthresh))\n"
+            "        if r in timeout_rounds:\n"
+            "            ssthresh = max(cwnd // 2, 2)\n"
+            "            cwnd = 1\n"
+            "        elif r in dup_ack_rounds:\n"
+            "            ssthresh = max(cwnd // 2, 2)\n"
+            "            cwnd = ssthresh\n"
+            "        elif cwnd < ssthresh:\n"
+            "            cwnd = min(cwnd * 2, ssthresh)\n"
+            "        else:\n"
+            "            cwnd += 1\n"
+            "    return trace\n"
+            "```\n"
+        ),
+    },
+    {
+        "course": "机器学习导论",
+        "chapter": "神经网络入门",
+        "uploader": "20260102",
+        "title": "机器学习导论 · 梯度下降与反向传播推导",
+        "description": "从梯度更新与链式法则推导多层感知机反向传播公式，并附 L2 正则化与代码实现。",
+        "file_name": "demo-ml-gd-backprop.md",
+        "storage_key": f"{DEMO_MATERIAL_PREFIX}demo-ml-gd-backprop.md",
+        "download_count": 51,
+        "ratings": [("20260001", 5), ("20260201", 5)],
+        "chapter_summary": (
+            "本讲系统推导梯度下降与误差反向传播算法，给出均方/交叉熵损失更新方程、逐层梯度"
+            "链式法则递推关系，以及 L2 权重衰减正则化与两层神经网络最小训练代码实现。"
+        ),
+        "content": (
+            "# 神经网络入门\n\n"
+            "## 梯度下降与学习率稳定性\n\n"
+            "神经网络通过最小化参数空间 $\\theta$ 上的经验风险 $\\mathcal{L}(\\theta)$ 来拟合复杂映射。"
+            "沿负梯度方向迭代更新参数可使可微目标函数值在局部最速下降，设步长为学习率 $\\eta > 0$：\n\n"
+            r"$$\theta_{t+1} = \theta_t - \eta \nabla_\theta \mathcal{L}(\theta_t)$$" + "\n\n"
+            "批量梯度下降（BGD）每步遍历全部样本，方向稳定但计算开销高；小批量随机梯度下降（Mini-batch SGD）"
+            "在每个批大小 $B$ 上估计无偏梯度，兼顾硬件矩阵并行与逃离局部鞍点的噪声优势。"
+            "若学习率过大，参数会在山谷陡壁间剧烈震荡甚至发散；工程上常辅以余弦退火与梯度裁剪。\n\n"
+            "## 反向传播链式法则逐层推导\n\n"
+            "设第 $l$ 层线性变换为 $z^{(l)} = W^{(l)} a^{(l-1)} + b^{(l)}$，激活输出为 "
+            "$a^{(l)} = \\sigma(z^{(l)})$。令逐层误差敏感项定义为 "
+            "$\\delta^{(l)} = \\frac{\\partial \\mathcal{L}}{\\partial z^{(l)}}$，"
+            "由多元复合函数链式法则可得从输出层逐层向左回传的递推公式：\n\n"
+            r"$$\delta^{(l)} = \left((W^{(l+1)})^\top \delta^{(l+1)}\right) \odot \sigma'(z^{(l)})$$"
+            + "\n\n"
+            "得到每一层的误差敏感项后，权重矩阵与偏置向量的梯度即可直接由前一层激活值外积给出：\n\n"
+            r"$$\frac{\partial \mathcal{L}}{\partial W^{(l)}} = \delta^{(l)} (a^{(l-1)})^\top, \qquad "
+            r"\frac{\partial \mathcal{L}}{\partial b^{(l)}} = \delta^{(l)}$$" + "\n\n"
+            "## L2 正则化与两层网络训练实现\n\n"
+            "为防止深层网络在有限训练样本上产生过拟合，常在损失函数中加入 L2 权重衰减项 "
+            "$\\frac{\\lambda}{2} \\sum_l \\|W^{(l)}\\|_F^2$，使梯度更新等效为在梯度步前对参数按比例衰减。"
+            "同时搭配 `Early Stopping`（观察验证集损失连续多轮不再下降即终止）与 `Dropout`，"
+            "可显著提升模型在未知测试集上的泛化能力。\n\n"
+            "```python\n"
+            "import math\n\n"
+            "def sigmoid(x):\n"
+            "    return 1.0 / (1.0 + math.exp(-x))\n\n"
+            "def train_step(x, y, w1, w2, lr=0.1, weight_decay=1e-4):\n"
+            "    z1 = w1 * x\n"
+            "    a1 = sigmoid(z1)\n"
+            "    y_hat = sigmoid(w2 * a1)\n"
+            "    loss = 0.5 * (y_hat - y) ** 2\n"
+            "    delta2 = (y_hat - y) * y_hat * (1.0 - y_hat)\n"
+            "    delta1 = (delta2 * w2) * a1 * (1.0 - a1)\n"
+            "    w2 -= lr * (delta2 * a1 + weight_decay * w2)\n"
+            "    w1 -= lr * (delta1 * x + weight_decay * w1)\n"
+            "    return w1, w2, loss\n"
+            "```\n"
+        ),
+    },
+]
+
+DEMO_FOLLOWS = [
+    {"student_no": "20260001", "course": "数据结构"},
+    {"student_no": "20260001", "course": "计算机网络"},
+]
+
+DEMO_QA_LOGS = [
+    {
+        "student_no": "20260001",
+        "course": "数据结构",
+        "search_scope": "public",
+        "question": "二叉树非递归遍历的时间和空间复杂度怎么推导？",
+        "answer_template": (
+            "根据课程资料 [{citation}]，二叉树非递归遍历使用显式栈模拟函数调用栈回溯：\n\n"
+            "### 1. 复杂度分析\n"
+            "- **时间复杂度**：每个结点最多入栈一次、出栈一次，总操作次数满足递推式\n\n"
+            "$$T(n) = T(k) + T(n - k - 1) + \\Theta(1) = \\Theta(n)$$\n\n"
+            "- **空间复杂度**：栈中最多同时保留从根到当前结点的一条路径，因此额外空间为 $O(h)$"
+            "（平衡树为 $O(\\log n)$，退化成单链时为 $O(n)$）。\n\n"
+            "### 2. 后序非递归实用写法\n"
+            "推荐采用「根-右-左」镜像先序遍历后再反转列表：\n\n"
+            "```python\n"
+            "return output[::-1]\n"
+            "```\n"
+        ),
+        "token_usage": 486,
+        "latency_ms": 1420,
+    },
+    {
+        "student_no": "20260001",
+        "course": "计算机网络",
+        "search_scope": "public",
+        "question": "TCP 拥塞控制中慢开始和拥塞避免阶段窗口是怎么变化的？",
+        "answer_template": (
+            "根据传输层课件 [{citation}]，TCP 拥塞窗口 $cwnd$ 与门限 $ssthresh$ 按以下规则协同演化：\n\n"
+            "1. **慢开始阶段**（$cwnd < ssthresh$）：每收到 1 个正常 `ACK` 增加 1 个 `MSS`，"
+            "每经过 1 个 $RTT$ 窗口翻倍（指数增长）。\n"
+            "2. **拥塞避免阶段**（$cwnd \\ge ssthresh$）："
+            "每经过 1 个 $RTT$ 线性递增约 1 个 `MSS`（加法增大）。\n"
+            "3. **链路容量与稳态吞吐率公式**：\n\n"
+            r"$$BDP = B \times RTT, \qquad \overline{T} \approx \frac{1.22 \cdot MSS}{RTT \sqrt{p}}$$"
+            + "\n"
+        ),
+        "token_usage": 512,
+        "latency_ms": 1560,
+    },
+]
+
 # --reset 删除演示账号前的依赖检查：任一表存在引用则跳过删除并告警（绝不强删业务数据）
 _USER_DEPENDENCIES = [
     (Post, Post.author_id, "posts"),
@@ -724,25 +976,371 @@ async def reset_demo_content(db, demo_user_ids: list[int]) -> dict[str, int]:
     return stats
 
 
-async def reset_demo(db, majors: dict[str, int]) -> tuple[list[str], dict[str, int]]:
-    """精确删除本脚本创建的演示数据：种子社区内容 + 固定学号段的演示账号 + 示例公共课程。
+async def _seed_single_material(
+    db,
+    spec: dict,
+    *,
+    uploader: User,
+    course: Course,
+    users: dict[str, User],
+    embedding,
+    store,
+    warnings: list[str],
+) -> tuple[bool, list[str]]:
+    """幂等写入单份演示课件（S3 + Document/Chunk + Chroma + ChapterSummary + Resource/Rating）。"""
+    existing_doc = (
+        await db.execute(
+            select(Document).where(
+                Document.scope == "public",
+                Document.course_id == course.id,
+                Document.storage_key == spec["storage_key"],
+            )
+        )
+    ).scalar_one_or_none()
+    if existing_doc is not None:
+        chunk_ids = list(
+            (
+                await db.execute(
+                    select(Chunk.chunk_id)
+                    .where(Chunk.document_id == existing_doc.id)
+                    .order_by(Chunk.id)
+                )
+            )
+            .scalars()
+            .all()
+        )
+        return False, chunk_ids
 
-    专业名单属 init_majors.py 管辖，不在此删除。先清社区内容（votes → score_logs →
-    comments → posts），再做账号/课程删除；任一演示数据被其余业务数据引用
-    （资料/审核记录等）则跳过该项并告警，绝不级联强删。
-    返回 (警告, 社区内容删除统计)。
+    data = spec["content"].encode("utf-8")
+    md5 = hashlib.md5(data).hexdigest()
+    await object_store.put_object(
+        data, spec["storage_key"], content_type="text/markdown; charset=utf-8"
+    )
+    doc = Document(
+        course_id=course.id,
+        owner_id=uploader.id,
+        scope="public",
+        file_name=spec["file_name"],
+        file_type="markdown",
+        storage_key=spec["storage_key"],
+        md5=md5,
+        status="parsed",
+    )
+    db.add(doc)
+    await db.flush()
+
+    blocks = parse_by_file_type("markdown", data)
+    chapter_ids = await tree_builder.build_tree(db, blocks, course.id)
+    chunks = semantic_splitter.split_blocks(blocks, doc.id, "public", chapter_ids)
+    await index_document_chunks(
+        doc, chunks, embedding=embedding, store=store, batch_size=EMBED_BATCH
+    )
+    db.add_all(
+        Chunk(
+            chunk_id=c["chunk_id"],
+            document_id=doc.id,
+            course_id=doc.course_id,
+            chapter_id=c["chapter_id"],
+            owner_id=doc.owner_id,
+            scope="public",
+            section=c["section"],
+            page_num=c["page_num"],
+            file_type=doc.file_type,
+            content=c["content"],
+            embedding_id=c["chunk_id"],
+        )
+        for c in chunks
+    )
+
+    chapter_id = next((cid for cid in chapter_ids if cid is not None), None)
+    chapter = await db.get(Chapter, chapter_id) if chapter_id is not None else None
+    if chapter is not None and spec.get("chapter_summary"):
+        summary_collection = await store.get_or_create_collection(COLLECTION_SUMMARIES)
+        vector_id = f"ch_{chapter.id}"
+        [summary_vec] = await embedding.embed([spec["chapter_summary"]])
+        await store.upsert(
+            summary_collection,
+            ids=[vector_id],
+            embeddings=[summary_vec],
+            metadatas=[{"course_id": course.id}],
+            documents=[spec["chapter_summary"]],
+        )
+        chapter.summary_vector_id = vector_id
+
+    valid_ratings = [(users[sno].id, stars) for sno, stars in spec.get("ratings", []) if sno in users]
+    avg_rating = (
+        round(sum(stars for _, stars in valid_ratings) / len(valid_ratings), 2)
+        if valid_ratings
+        else None
+    )
+    resource = Resource(
+        document_id=doc.id,
+        course_id=course.id,
+        uploader_id=uploader.id,
+        title=spec["title"],
+        description=spec.get("description"),
+        chapter_id=chapter_id,
+        review_status="approved",
+        download_count=spec.get("download_count", 0),
+        rating=avg_rating,
+        rating_count=len(valid_ratings),
+        approved_at=datetime.now(UTC),
+    )
+    db.add(resource)
+    await db.flush()
+    for rater_id, stars in valid_ratings:
+        db.add(ResourceRating(user_id=rater_id, resource_id=resource.id, stars=stars))
+
+    try:
+        await invalidate_document_index(doc)
+    except Exception as exc:
+        warnings.append(f"BM25 缓存失效跳过（{spec['title']}）：{exc}")
+
+    return True, [c["chunk_id"] for c in chunks]
+
+
+async def seed_materials(db) -> tuple[dict[str, int], list[str]]:
+    """灌入 --with-materials 演示课件、关注与示例问答历史（幂等，不写积分明细）。"""
+    stats = {
+        "materials_created": 0,
+        "materials_skipped": 0,
+        "chunks": 0,
+        "follows_created": 0,
+        "follows_skipped": 0,
+        "qa_created": 0,
+        "qa_skipped": 0,
+    }
+    warnings: list[str] = []
+    demo_nos = [u["student_no"] for u in DEMO_USERS]
+    users = {
+        u.student_no: u
+        for u in (await db.execute(select(User).where(User.student_no.in_(demo_nos)))).scalars().all()
+    }
+    if len(users) < len(demo_nos):
+        return stats, ["演示账号不完整，跳过演示课件与问答历史种子"]
+
+    demo_names = [c["name"] for c in DEMO_COURSES]
+    courses = {
+        c.name: c
+        for c in (
+            await db.execute(
+                select(Course).where(Course.scope == "public", Course.name.in_(demo_names))
+            )
+        )
+        .scalars()
+        .all()
+    }
+
+    await object_store.ensure_bucket()
+    embedding = get_embedding()
+    store = get_vector_store()
+    doc_chunks: dict[str, list[str]] = {}
+
+    for spec in DEMO_MATERIALS:
+        course = courses.get(spec["course"])
+        uploader = users.get(spec["uploader"])
+        if course is None or uploader is None:
+            warnings.append(f"缺少课程或上传者，跳过课件「{spec['title']}」")
+            continue
+        created, chunk_ids = await _seed_single_material(
+            db,
+            spec,
+            uploader=uploader,
+            course=course,
+            users=users,
+            embedding=embedding,
+            store=store,
+            warnings=warnings,
+        )
+        doc_chunks[spec["course"]] = chunk_ids
+        if created:
+            stats["materials_created"] += 1
+            stats["chunks"] += len(chunk_ids)
+        else:
+            stats["materials_skipped"] += 1
+
+    for follow_spec in DEMO_FOLLOWS:
+        user = users.get(follow_spec["student_no"])
+        course = courses.get(follow_spec["course"])
+        if user is None or course is None:
+            continue
+        exists = (
+            await db.execute(
+                select(Follow.id).where(
+                    Follow.user_id == user.id,
+                    Follow.target_type == "course",
+                    Follow.target_id == course.id,
+                )
+            )
+        ).scalar_one_or_none()
+        if exists is None:
+            db.add(Follow(user_id=user.id, target_type="course", target_id=course.id))
+            stats["follows_created"] += 1
+        else:
+            stats["follows_skipped"] += 1
+
+    for qa_spec in DEMO_QA_LOGS:
+        user = users.get(qa_spec["student_no"])
+        course = courses.get(qa_spec["course"])
+        if user is None or course is None:
+            continue
+        exists = (
+            await db.execute(
+                select(QaLog.id).where(
+                    QaLog.user_id == user.id,
+                    QaLog.course_id == course.id,
+                    QaLog.question == qa_spec["question"],
+                )
+            )
+        ).scalar_one_or_none()
+        if exists is not None:
+            stats["qa_skipped"] += 1
+            continue
+        chunk_ids = doc_chunks.get(qa_spec["course"], [])
+        if chunk_ids:
+            answer = qa_spec["answer_template"].replace("{citation}", chunk_ids[0])
+        else:
+            answer = qa_spec["answer_template"].replace(" [{citation}]", "").replace("[{citation}]", "")
+        db.add(
+            QaLog(
+                user_id=user.id,
+                question=qa_spec["question"],
+                course_id=course.id,
+                search_scope=qa_spec["search_scope"],
+                top_chunks=chunk_ids[:4],
+                answer=answer,
+                model_provider="official",
+                token_usage=qa_spec["token_usage"],
+                latency_ms=qa_spec["latency_ms"],
+                retrieval_metrics={"seeded": True, "returned_candidates": len(chunk_ids[:4])},
+            )
+        )
+        stats["qa_created"] += 1
+
+    return stats, warnings
+
+
+async def reset_demo_materials(
+    db, demo_users: list[User], demo_courses: list[Course]
+) -> tuple[dict[str, int], list[str]]:
+    """精确清理 --with-materials 创建的 QA 历史、课程关注、资源/切块/文档及外部存储与向量。"""
+    stats = {"qa_logs": 0, "follows": 0, "resources": 0, "chunks": 0, "documents": 0}
+    warnings: list[str] = []
+    users_by_no = {u.student_no: u.id for u in demo_users}
+    courses_by_name = {c.name: c.id for c in demo_courses}
+    demo_user_ids = [u.id for u in demo_users]
+
+    qa_questions = [q["question"] for q in DEMO_QA_LOGS]
+    if demo_user_ids and qa_questions:
+        stats["qa_logs"] = (
+            await db.execute(
+                delete(QaLog).where(
+                    QaLog.user_id.in_(demo_user_ids),
+                    QaLog.question.in_(qa_questions),
+                )
+            )
+        ).rowcount
+
+    follow_pairs = [
+        and_(Follow.user_id == users_by_no[f["student_no"]], Follow.target_id == courses_by_name[f["course"]])
+        for f in DEMO_FOLLOWS
+        if f["student_no"] in users_by_no and f["course"] in courses_by_name
+    ]
+    if follow_pairs:
+        stats["follows"] = (
+            await db.execute(
+                delete(Follow).where(Follow.target_type == "course", or_(*follow_pairs))
+            )
+        ).rowcount
+
+    storage_keys = [m["storage_key"] for m in DEMO_MATERIALS]
+    docs = (
+        await db.execute(
+            select(Document).where(
+                Document.scope == "public",
+                Document.storage_key.in_(storage_keys),
+            )
+        )
+    ).scalars().all()
+    if not docs:
+        return stats, warnings
+
+    doc_ids = [d.id for d in docs]
+    doc_keys = [d.storage_key for d in docs]
+    affected_cache_keys = {(d.course_id, d.scope, d.owner_id) for d in docs}
+    chunk_rows = (
+        await db.execute(select(Chunk.chunk_id, Chunk.chapter_id).where(Chunk.document_id.in_(doc_ids)))
+    ).all()
+    chunk_ids = [cid for cid, _ in chunk_rows]
+    affected_chapter_ids = sorted({chid for _, chid in chunk_rows if chid is not None})
+
+    resource_ids = list(
+        (await db.execute(select(Resource.id).where(Resource.document_id.in_(doc_ids)))).scalars().all()
+    )
+    if resource_ids:
+        await db.execute(
+            delete(Favorite).where(
+                Favorite.target_type == "resource",
+                Favorite.target_id.in_(resource_ids),
+            )
+        )
+        await db.execute(delete(ResourceRating).where(ResourceRating.resource_id.in_(resource_ids)))
+        stats["resources"] = (
+            await db.execute(delete(Resource).where(Resource.id.in_(resource_ids)))
+        ).rowcount
+
+    stats["chunks"] = (
+        await db.execute(delete(Chunk).where(Chunk.document_id.in_(doc_ids)))
+    ).rowcount
+
+    summary_vec_ids: list[str] = []
+    if affected_chapter_ids:
+        chapters = (
+            await db.execute(select(Chapter).where(Chapter.id.in_(affected_chapter_ids)))
+        ).scalars().all()
+        for ch in chapters:
+            if ch.summary_vector_id:
+                summary_vec_ids.append(ch.summary_vector_id)
+                ch.summary_vector_id = None
+
+    stats["documents"] = (
+        await db.execute(delete(Document).where(Document.id.in_(doc_ids)))
+    ).rowcount
+
+    store = get_vector_store()
+    try:
+        if chunk_ids:
+            await store.delete(COLLECTION_PUBLIC, chunk_ids)
+        if summary_vec_ids:
+            await store.delete(COLLECTION_SUMMARIES, summary_vec_ids)
+    except Exception as exc:
+        warnings.append(f"清理 Chroma 演示向量失败：{exc}")
+
+    for key in doc_keys:
+        try:
+            await object_store.delete_object(key)
+        except Exception as exc:
+            warnings.append(f"清理 SeaweedFS 对象失败（{key}）：{exc}")
+
+    for course_id, scope, owner_id in sorted(affected_cache_keys):
+        try:
+            await invalidate_bm25(course_id, scope, owner_id)
+        except Exception as exc:
+            warnings.append(f"重置 BM25 缓存跳过（course_id={course_id}）：{exc}")
+
+    return stats, warnings
+
+
+async def reset_demo(db, majors: dict[str, int]) -> tuple[list[str], dict[str, int]]:
+    """精确删除本脚本创建的演示数据：种子社区内容 + 演示课件/问答 + 演示账号 + 示例课程。
+
+    专业名单属 init_majors.py 管辖，不在此删除。先清社区内容与 --with-materials 产物，
+    再做账号/课程删除；任一演示数据被其余业务数据引用则跳过该项并告警，绝不级联强删。
+    返回 (警告, 删除统计)。
     """
     warnings: list[str] = []
     demo_nos = [u["student_no"] for u in DEMO_USERS]
     users = (await db.execute(select(User).where(User.student_no.in_(demo_nos)))).scalars().all()
-    content_stats = await reset_demo_content(db, [u.id for u in users])
-    for user in users:
-        refs = await _dependency_count(db, user.id)
-        if refs:
-            warnings.append(f"账号 {user.student_no}（{user.nickname}）存在业务引用 {refs}，跳过删除")
-            continue
-        await db.execute(delete(AuthIdentity).where(AuthIdentity.user_id == user.id))
-        await db.delete(user)
     demo_names = [c["name"] for c in DEMO_COURSES]
     courses = (
         await db.execute(
@@ -752,6 +1350,17 @@ async def reset_demo(db, majors: dict[str, int]) -> tuple[list[str], dict[str, i
             )
         )
     ).scalars().all()
+    content_stats = await reset_demo_content(db, [u.id for u in users])
+    mat_stats, mat_warnings = await reset_demo_materials(db, list(users), list(courses))
+    content_stats.update(mat_stats)
+    warnings.extend(mat_warnings)
+    for user in users:
+        refs = await _dependency_count(db, user.id)
+        if refs:
+            warnings.append(f"账号 {user.student_no}（{user.nickname}）存在业务引用 {refs}，跳过删除")
+            continue
+        await db.execute(delete(AuthIdentity).where(AuthIdentity.user_id == user.id))
+        await db.delete(user)
     for course in courses:
         refs = {}
         for model, col, label in _COURSE_DEPENDENCIES:
@@ -768,13 +1377,14 @@ async def reset_demo(db, majors: dict[str, int]) -> tuple[list[str], dict[str, i
     return warnings, content_stats
 
 
-async def run(reset: bool) -> None:
+async def run(reset: bool, with_materials: bool = False) -> None:
     check_db_target()
     if reset:
         confirm_reset()
     items = parse_csv(MAJORS_CSV)
     m_created, m_skipped = await import_majors(items)
 
+    material_stats: dict[str, int] | None = None
     async with SessionLocal() as db:
         majors = dict(
             (await db.execute(select(Major.name, Major.id))).all()
@@ -791,6 +1401,9 @@ async def run(reset: bool) -> None:
         warnings += w
         p_created, p_skipped, cm_created, v_created, w = await seed_posts(db)
         warnings += w
+        if with_materials:
+            material_stats, mw = await seed_materials(db)
+            warnings += mw
         await db.commit()
 
     print(f"专业名单：新增 {m_created}，跳过 {m_skipped}")
@@ -800,9 +1413,29 @@ async def run(reset: bool) -> None:
     print(f"演示帖子：新增 {p_created}，跳过 {p_skipped}")
     print(f"演示评论：新增 {cm_created}")
     print(f"演示点赞：新增 {v_created}")
+    if material_stats is not None:
+        print(
+            f"演示课件：新增 {material_stats['materials_created']}，"
+            f"跳过 {material_stats['materials_skipped']}，切块 {material_stats['chunks']}"
+        )
+        print(
+            f"演示关注：新增 {material_stats['follows_created']}，"
+            f"跳过 {material_stats['follows_skipped']}"
+        )
+        print(
+            f"演示问答：新增 {material_stats['qa_created']}，"
+            f"跳过 {material_stats['qa_skipped']}"
+        )
     if content_stats is not None:
-        print(f"reset 清理：帖子 {content_stats['posts']}，评论 {content_stats['comments']}，"
-              f"点赞 {content_stats['votes']}，计分明细 {content_stats['score_logs']}")
+        print(
+            f"reset 清理：帖子 {content_stats['posts']}，评论 {content_stats['comments']}，"
+            f"点赞 {content_stats['votes']}，计分明细 {content_stats['score_logs']}，"
+            f"课件文档 {content_stats.get('documents', 0)}，"
+            f"资源 {content_stats.get('resources', 0)}，"
+            f"切块 {content_stats.get('chunks', 0)}，"
+            f"关注 {content_stats.get('follows', 0)}，"
+            f"问答 {content_stats.get('qa_logs', 0)}"
+        )
     for warning in warnings:
         print(f"警告：{warning}")
 
@@ -819,8 +1452,10 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="演示数据种子脚本（幂等；--reset 精确删除后重建）")
     parser.add_argument("--reset", action="store_true",
                         help="删除本脚本创建的演示数据后重建（需 ALLOW_SEED_RESET=1 或交互确认）")
+    parser.add_argument("--with-materials", action="store_true",
+                        help="同时灌入 3 份含公式与代码的演示 Markdown 课件、关注及示例问答")
     args = parser.parse_args()
-    asyncio.run(run(args.reset))
+    asyncio.run(run(args.reset, with_materials=args.with_materials))
 
 
 if __name__ == "__main__":

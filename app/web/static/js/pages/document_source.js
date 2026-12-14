@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  var HIGHLIGHT_CLASSES = ['ring-2', 'ring-accent-300', 'border-accent-300'];
+  var HIGHLIGHT_CLASSES = ['ring-2', 'ring-accent-border', 'border-accent-border'];
   var hits = [];
   var currentHit = -1;
 

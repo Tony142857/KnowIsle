@@ -27,7 +27,7 @@ window.ZY = window.ZY || {};
   function slot(root, name) { return root.querySelector('[data-slot="' + name + '"]'); }
   function courseCard(course) {
     var node = fromTemplate('course-card-tpl');
-    var link = slot(node, 'link');
+    var link = node.matches && node.matches('[data-slot="link"]') ? node : slot(node, 'link');
     if (link) link.href = '/courses/' + course.id;
     slot(node, 'initial').textContent = (course.name || '?').charAt(0);
     slot(node, 'name').textContent = course.name || '';
@@ -42,7 +42,7 @@ window.ZY = window.ZY || {};
     button.dataset.chapterTitle = chapter.title;
     button.setAttribute('x-bind:aria-pressed', 'selectedChapter === ' + chapter.id);
     button.setAttribute('x-bind:class', 'selectedChapter === ' + chapter.id +
-      " ? 'bg-brand-50 text-brand-700 font-medium ring-1 ring-brand-200' : 'text-secondary hover:bg-surface-inset'");
+      " ? 'bg-brand-soft text-brand font-semibold ring-1 ring-brand-border' : 'text-secondary hover:bg-surface-inset'");
     button.setAttribute('x-on:click', 'selectChapter(' + chapter.id + ')');
     button.textContent = chapter.title;
     return node;
