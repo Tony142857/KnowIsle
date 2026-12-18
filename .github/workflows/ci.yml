@@ -15,6 +15,10 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
       - run: pip install -r requirements-dev.txt
       - run: ruff check app tests scripts
       - run: pytest -q
+      - run: node --test tests/frontend_v13_pages.test.js tests/frontend_v15_core.test.js tests/frontend_v15_pages.test.js tests/frontend_v16_fx.test.js

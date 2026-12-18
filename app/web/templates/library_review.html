@@ -1,25 +1,32 @@
 {% extends "base.html" %}
+{% set needs_markdown = true %}
 {% block title %}复习工具 · 知屿 KnowIsle{% endblock %}
 {% block head %}
-{# 页面交互逻辑已外置（CSP 兼容）：课程/章节加载、大纲与习题生成。
-   同步加载（勿加 defer）：须在 defer 的 Alpine 启动前执行，x-data 才能找到全局工厂函数 #}
 <script src="/static/js/pages/library_review.js"></script>
 {% endblock %}
+{% from "_icons.html" import icon %}
+{% from "_page_header.html" import page_header %}
 {% block content %}
 <div x-data="reviewPage({{ course_id | tojson }})" x-init="init()">
-  <div class="mb-4">
-    <a href="/library" class="text-sm text-brand-600 transition-colors hover:text-brand-700 hover:underline">← 返回个人知识库</a>
-    <div class="mt-2 flex flex-wrap items-center gap-3">
-      <h1 class="text-2xl font-bold text-slate-800">复习工具</h1>
-      <p class="text-sm text-slate-400">基于课程资料生成复习大纲与考点习题</p>
-    </div>
+  <div class="no-print">
+    {% call page_header('复习工具',
+                        subtitle='基于课程结构化章节生成 KaTeX 复习大纲与可交互自测习题',
+                        back_href='/library',
+                        back_label='返回个人知识库',
+                        icon='sparkles') %}
+      <a x-show="courseId()" x-cloak :href="chatHref()" class="btn btn-secondary btn-sm">
+        {{ icon('chat', 'h-4 w-4') }}
+        <span>去该课程 AI 问答</span>
+      </a>
+    {% endcall %}
   </div>
 
-  {# 课程与章节选择 #}
-  <div class="rounded-card border border-slate-200 bg-white p-4 shadow-card">
-    <div class="flex flex-wrap items-center gap-2">
-      <select x-model="courseKey" @change="onCourseChange()"
-              class="rounded-md border border-slate-300 px-3 py-2 text-sm transition-colors focus:border-brand-500 focus:outline-none">
+  {# 课程与多章节范围筛选玻璃卡 #}
+  <section class="glass-card no-print p-5" :aria-busy="coursesLoading || chaptersLoading">
+    <div class="flex flex-wrap items-center gap-3">
+      <label for="review-course" class="text-sm font-semibold text-primary">选择课程</label>
+      <select id="review-course" x-model="courseKey" @change="onCourseChange()" :disabled="coursesLoading"
+              class="input-base !w-auto min-w-[14rem] max-w-full">
         <option value="">请选择课程</option>
         <optgroup label="个人知识库" x-show="personalCourses.length">
           <template x-for="c in personalCourses" :key="'p' + c.id">
@@ -32,127 +39,244 @@
           </template>
         </optgroup>
       </select>
-      <span x-show="coursesLoading" class="text-xs text-slate-400">课程加载中…</span>
-      <span x-show="coursesError" x-text="coursesError" x-cloak
-            class="text-xs text-red-600"></span>
+
+      <span x-show="coursesLoading" class="skeleton inline-block h-4 w-32 rounded-md align-middle" aria-hidden="true"></span>
+      <span x-show="coursesError" x-text="coursesError" x-cloak role="alert" class="text-xs text-danger"></span>
+      <span x-show="publicCoursesError" x-text="publicCoursesError" x-cloak role="alert" class="text-xs text-danger"></span>
+      <button type="button" x-show="coursesError || publicCoursesError" x-cloak @click="init()" :disabled="coursesLoading"
+              class="text-xs font-semibold text-brand underline">重试课程加载</button>
     </div>
 
-    {# 章节多选（大纲范围）；无章节课程按全课程生成 #}
-    <div x-show="courseKey" x-cloak class="mt-3">
-      <p class="text-xs font-medium text-slate-500">选择章节（不选默认全课程）</p>
-      <p x-show="chaptersLoading" class="mt-2 text-xs text-slate-400">章节加载中…</p>
-      <div x-show="!chaptersLoading && !chapters.length" x-cloak
-           class="mt-2 text-xs text-slate-400">该课程暂无章节，将按全课程范围生成。</div>
-      <div class="mt-2 flex flex-wrap gap-2">
+    <div x-show="courseKey" x-cloak class="mt-4">
+      <div class="glass-divider mb-4"></div>
+      <div class="flex flex-wrap items-center gap-2.5">
+        <p class="text-xs font-semibold text-secondary">章节范围（不选默认全课程，至多 50 个）</p>
+        <button type="button" @click="selectAll()" :disabled="chaptersLoading || !chapters.length"
+                class="text-xs font-semibold text-brand hover:underline disabled:opacity-40">全选（至多 50）</button>
+        <button type="button" @click="clearChapters()" :disabled="!selectedChapters.length"
+                class="text-xs font-semibold text-brand hover:underline disabled:opacity-40">清空</button>
+        <span class="badge badge-slate num" x-text="'已选 ' + selectedChapters.length + '/50'">已选 0/50</span>
+      </div>
+
+      <p x-show="selectionError" x-text="selectionError" x-cloak role="alert" class="mt-2 text-xs text-warning"></p>
+
+      <div x-show="chaptersLoading" class="mt-3 flex flex-wrap gap-2" aria-hidden="true">
+        <span class="skeleton h-9 w-24 rounded-full"></span>
+        <span class="skeleton h-9 w-28 rounded-full"></span>
+        <span class="skeleton h-9 w-20 rounded-full"></span>
+      </div>
+
+      <div x-show="chaptersError" x-cloak role="alert" class="status-danger mt-3 text-xs">
+        <span x-text="chaptersError"></span>
+        <button type="button" @click="retryChapters()" class="ml-2 font-semibold underline">重试</button>
+      </div>
+
+      <div x-show="!chaptersLoading && !chaptersError && !chapters.length" x-cloak
+           class="mt-3 text-xs text-muted">该课程暂无章节树，将自动按全课程资料范围生成。</div>
+
+      <div class="mt-3 flex flex-wrap gap-2">
         <template x-for="ch in chapters" :key="ch.id">
-          <label class="cursor-pointer rounded-md border px-3 py-1.5 text-sm transition-colors"
-                 :class="selectedChapters.includes(ch.id)
-                         ? 'border-brand-300 bg-brand-50 text-brand-700'
-                         : 'border-slate-200 text-slate-600 hover:text-brand-700'">
-            <input type="checkbox" class="hidden" :value="ch.id"
-                   @change="toggleChapter(ch.id)">
+          <label class="chapter-pill has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand-400"
+                 :class="selectedChapters.includes(ch.id) ? 'chapter-pill-active' : ''">
+            <input type="checkbox" class="sr-only" :value="ch.id"
+                   :checked="selectedChapters.includes(ch.id)" @change="toggleChapter(ch.id)">
             <span x-text="ch.label"></span>
           </label>
         </template>
       </div>
     </div>
-  </div>
+  </section>
 
-  {# 复习大纲 #}
-  <div class="mt-4 rounded-card border border-slate-200 bg-white p-4 shadow-card">
-    <div class="flex flex-wrap items-center gap-3">
-      <h2 class="text-base font-semibold text-slate-800">复习大纲</h2>
-      <button @click="generateOutline()" :disabled="!courseKey || outlineState === 'loading'"
-              class="ml-auto rounded-lg bg-brand-600 px-4 py-2 text-sm text-white transition-colors hover:bg-brand-700 disabled:opacity-50"
-              x-text="outlineState === 'loading' ? '生成中…' : '生成复习大纲'"></button>
+  {# 复习大纲玻璃卡（支持 KaTeX、代码块复制、洁净打印） #}
+  <section class="glass-card mt-5 p-5" :aria-busy="outlineState === 'loading'" aria-labelledby="outline-title">
+    <div class="no-print flex flex-wrap items-center gap-3">
+      <div class="flex items-center gap-2.5">
+        <span class="flex h-9 w-9 items-center justify-center rounded-xl border border-brand-border bg-brand-soft text-brand">
+          {{ icon('book-open', 'h-5 w-5') }}
+        </span>
+        <div>
+          <h2 id="outline-title" class="font-display text-base font-bold text-primary">复习大纲</h2>
+          <p class="text-xs text-muted">覆盖核心考点、易混概念辨析与典型题型推导</p>
+        </div>
+      </div>
+
+      <div class="ml-auto flex flex-wrap items-center gap-2">
+        <button type="button" x-show="outlineState === 'done'" x-cloak @click="copyOutline()" class="btn btn-ghost btn-sm">
+          {{ icon('copy', 'h-4 w-4') }}
+          <span>复制</span>
+        </button>
+        <button type="button" x-show="outlineState === 'done'" x-cloak @click="printOutline()" class="btn btn-ghost btn-sm">
+          {{ icon('file-text', 'h-4 w-4') }}
+          <span>打印</span>
+        </button>
+        <button type="button" @click="generateOutline()" :disabled="!courseKey || outlineState === 'loading'"
+                :aria-busy="outlineState === 'loading'" :class="{'btn-loading': outlineState === 'loading'}"
+                class="btn btn-primary btn-sm"
+                x-text="outlineState === 'loading' ? '生成中…' : (outlineState === 'error' ? '重试生成大纲' : '生成复习大纲')"></button>
+      </div>
     </div>
 
-    <p x-show="outlineState === 'error'" x-text="outlineError" x-cloak
-       class="mt-3 rounded bg-red-50 px-3 py-2 text-sm text-red-600"></p>
-    <p x-show="outlineState === 'idle'" class="mt-3 text-sm text-slate-400">
-      选择课程（可多选章节）后点击生成，产出核心考点 / 易混概念 / 典型题型结构化提纲。
-    </p>
-    <p x-show="outlineState === 'loading'" x-cloak class="mt-3 text-sm text-slate-400">
-      AI 正在梳理章节资料，通常需要十几秒…
+    <div x-show="outlineState === 'error'" x-cloak role="alert" class="status-danger mt-4">
+      <span x-text="outlineError"></span>
+      <button type="button" @click="generateOutline()" class="ml-2 font-semibold underline">重试</button>
+    </div>
+
+    <p x-show="outlineState === 'idle'" class="mt-4 text-sm text-muted">
+      选择上方课程（可多选章节药丸）后点击「生成复习大纲」，支持 Markdown 表格、KaTeX 公式与洁净打印导出。
     </p>
 
-    <div x-show="outlineState === 'done'" x-cloak class="mt-3 animate-fade-up">
-      <!-- Markdown 渲染挂载点（ZY.md.render，class 名 md-body 勿改）：大纲变化时整段重渲染 -->
-      <div class="md-body rounded-lg bg-slate-50 px-4 py-3 text-sm text-slate-700"
+    <div x-show="outlineState === 'loading'" x-cloak class="mt-4 space-y-2.5" aria-label="AI 正在生成大纲">
+      <div class="ai-pulse-chain">
+        <span class="ai-pulse-beacon"></span>
+        <span class="text-xs font-semibold">AI 正在聚合章节知识点并编排大纲，通常需要十几秒…</span>
+      </div>
+      <div class="skeleton h-4 w-full"></div>
+      <div class="skeleton h-4 w-11/12"></div>
+      <div class="skeleton h-4 w-2/3"></div>
+    </div>
+
+    <div x-show="outlineState === 'done'" x-cloak class="mt-4 animate-fade-up">
+      <div id="review-outline-print" class="md-body rounded-2xl border border-default bg-surface-inset px-5 py-4 text-sm text-primary"
            x-effect="if (outlineState === 'done') ZY.md.renderInto($el, outline)"></div>
-      <p class="mt-2 text-xs text-slate-400"
-         x-text="outlineUsage ? ('本次消耗 ' + outlineUsage.token_usage + ' tokens · 耗时 ' +
-                (outlineUsage.latency_ms / 1000).toFixed(1) + ' s') : ''"></p>
+      <p class="no-print mt-2.5 text-xs text-muted num"
+         x-text="outlineUsage ? ('本次消耗 ' + outlineUsage.token_usage + ' tokens · 耗时 ' + (outlineUsage.latency_ms / 1000).toFixed(1) + ' s') : ''"></p>
     </div>
-  </div>
+  </section>
 
-  {# 考点习题（按章生成） #}
-  <div class="mt-4 rounded-card border border-slate-200 bg-white p-4 shadow-card">
+  {# 考点习题与互动自测评分引擎 #}
+  <section class="glass-card no-print mt-5 p-5" :aria-busy="quizState === 'loading'" aria-labelledby="quiz-title">
     <div class="flex flex-wrap items-center gap-3">
-      <h2 class="text-base font-semibold text-slate-800">考点习题</h2>
-      <div class="ml-auto flex items-center gap-2">
-        <select x-model="quizChapterId"
-                class="rounded-md border border-slate-300 px-3 py-2 text-sm transition-colors focus:border-brand-500 focus:outline-none">
+      <div class="flex items-center gap-2.5">
+        <span class="flex h-9 w-9 items-center justify-center rounded-xl border border-accent-border bg-accent-soft text-accent-strong">
+          {{ icon('award', 'h-5 w-5') }}
+        </span>
+        <div>
+          <h2 id="quiz-title" class="font-display text-base font-bold text-primary">考点习题 · 互动自测</h2>
+          <p class="text-xs text-muted">单选即时判分 + 正确率进度条 + 依据资料块一键回溯</p>
+        </div>
+      </div>
+
+      <div class="ml-auto flex flex-wrap items-center gap-2">
+        <label for="quiz-chapter" class="sr-only">出题章节</label>
+        <select id="quiz-chapter" x-model="quizChapterId" class="input-base !w-auto max-w-full !py-2">
           <option value="">选择章节</option>
           <template x-for="ch in chapters" :key="ch.id">
             <option :value="ch.id" x-text="ch.label"></option>
           </template>
         </select>
-        <input type="number" x-model.number="quizCount" min="1" max="10"
-               class="w-20 rounded-md border border-slate-300 px-3 py-2 text-sm transition-colors focus:border-brand-500 focus:outline-none" title="题数 1~10">
-        <button @click="generateQuiz()"
-                :disabled="!courseKey || !quizChapterId || quizState === 'loading'"
-                class="rounded-lg bg-brand-600 px-4 py-2 text-sm text-white transition-colors hover:bg-brand-700 disabled:opacity-50"
-                x-text="quizState === 'loading' ? '出题中…' : '生成习题'"></button>
+        <label for="quiz-count" class="sr-only">题数，1 到 10</label>
+        <input id="quiz-count" type="number" x-model.number="quizCount" min="1" max="10"
+               class="input-base !w-20 !py-2 num" title="题数 1~10">
+        <button type="button" @click="generateQuiz()" :disabled="!courseKey || !quizChapterId || quizState === 'loading'"
+                :aria-busy="quizState === 'loading'" :class="{'btn-loading': quizState === 'loading'}"
+                class="btn btn-primary btn-sm"
+                x-text="quizState === 'loading' ? '出题中…' : (quizState === 'error' ? '重试出题' : '生成习题')"></button>
       </div>
     </div>
 
-    <p x-show="quizState === 'error'" x-text="quizError" x-cloak
-       class="mt-3 rounded bg-red-50 px-3 py-2 text-sm text-red-600"></p>
-    <p x-show="quizState === 'idle'" class="mt-3 text-sm text-slate-400">
-      选择章节与题数（1~10），AI 按章节资料出单选 / 简答题，答案与解析默认折叠。
-    </p>
-    <p x-show="quizState === 'loading'" x-cloak class="mt-3 text-sm text-slate-400">
-      AI 正在出题，请稍候…
+    <div x-show="quizState === 'error'" x-cloak role="alert" class="status-danger mt-4">
+      <span x-text="quizError"></span>
+      <button type="button" @click="generateQuiz()" class="ml-2 font-semibold underline">重试</button>
+    </div>
+
+    <p x-show="quizState === 'idle'" class="mt-4 text-sm text-muted">
+      选择单章与题数（1–10 题），系统将基于该章资料切片出单选与简答题；单选题支持作答批改与实时正确率统计。
     </p>
 
-    <div x-show="quizState === 'done'" x-cloak class="mt-3 space-y-3">
-      <template x-for="(q, i) in questions" :key="i">
-        <div x-data="{open: false}"
-             class="animate-fade-up rounded-card border border-slate-200 bg-white p-4 shadow-card">
-          <div class="flex items-start gap-2">
-            <span class="shrink-0 rounded bg-brand-50 px-2 py-0.5 text-xs text-brand-700"
-                  x-text="q.type === 'single_choice' ? '单选' : (q.type === 'calculation' ? '计算' : '简答')"></span>
-            <p class="text-sm font-medium text-slate-800" x-text="(i + 1) + '. ' + q.question"></p>
+    <div x-show="quizState === 'loading'" x-cloak class="mt-4 space-y-3" aria-label="AI 正在出题">
+      <div class="ai-pulse-chain">
+        <span class="ai-pulse-beacon"></span>
+        <span class="text-xs font-semibold">AI 正在围绕本章节命题，请稍候…</span>
+      </div>
+      <div class="rounded-2xl border border-default bg-surface-inset p-4">
+        <div class="skeleton h-4 w-2/3"></div>
+        <div class="skeleton mt-3 h-3 w-full"></div>
+        <div class="skeleton mt-2 h-3 w-5/6"></div>
+      </div>
+    </div>
+
+    <div x-show="quizState === 'done'" x-cloak class="mt-4 space-y-4">
+      {# 顶部自测得分与正确率进度条 #}
+      <div x-show="questions.length && quizStats().totalChoice > 0" class="quiz-score-banner">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-3 text-sm">
+            <span class="font-bold text-primary">自测计分板</span>
+            <span class="badge badge-brand num" x-text="'已作答 ' + quizStats().answered + '/' + quizStats().totalChoice"></span>
+            <span x-show="quizStats().graded > 0" class="badge badge-accent num"
+                  x-text="'得分 ' + quizStats().correct + '/' + quizStats().graded + ' · 正确率 ' + quizStats().accuracy + '%'"></span>
           </div>
-          {# 选项 button 化：点击标记选中（仅本地记录，不影响答案展示） #}
-          <div x-show="q.options && q.options.length" class="mt-3 space-y-2">
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" @click="submitAll()" class="btn btn-secondary btn-sm">一键交卷判分</button>
+            <button type="button" @click="resetQuiz()" class="btn btn-ghost btn-sm">重新作答</button>
+          </div>
+        </div>
+        <progress class="quiz-progress mt-3"
+                  :value="quizStats().graded > 0 ? quizStats().correct : quizStats().answered"
+                  :max="Math.max(1, quizStats().graded > 0 ? quizStats().graded : quizStats().totalChoice)"
+                  aria-label="自测正确率与作答进度"></progress>
+      </div>
+
+      <template x-for="(q, i) in questions" :key="i">
+        <article class="animate-fade-up rounded-2xl border border-default bg-surface-inset p-5">
+          <div class="flex flex-wrap items-start gap-2.5">
+            <span class="badge badge-brand shrink-0"
+                  x-text="q.type === 'single_choice' ? '单选' : (q.type === 'calculation' ? '计算' : '简答')"></span>
+            <span x-show="checked[i]" x-cloak class="badge shrink-0"
+                  :class="isCorrect(q, i) ? 'badge-success' : 'badge-danger'"
+                  x-text="isCorrect(q, i) ? '回答正确' : '回答有误'"></span>
+            <p class="min-w-0 flex-1 text-sm font-semibold leading-6 text-primary" x-text="(i + 1) + '. ' + q.question"></p>
+          </div>
+
+          {# 单选题选项 #}
+          <div x-show="q.options && q.options.length" class="mt-3.5 space-y-2">
             <template x-for="(opt, j) in q.options" :key="j">
-              <button type="button" @click="pick(i, j)"
-                      class="block w-full rounded-lg border px-3 py-2 text-left text-sm transition-colors"
-                      :class="picked[i] === j
-                              ? 'border-brand-300 bg-brand-50 text-brand-800 ring-2 ring-brand-300'
-                              : 'border-slate-200 text-slate-600 hover:border-brand-200 hover:text-brand-700'">
-                <span x-text="opt"></span>
+              <button type="button" @click="pick(i, j)" :disabled="Boolean(checked[i])" :aria-pressed="picked[i] === j"
+                      class="quiz-option" :class="optionClass(q, i, j)">
+                <span class="quiz-letter-badge" x-text="optionLetter(j)"></span>
+                <span class="min-w-0 flex-1 leading-6" x-text="opt"></span>
+                <span x-show="checked[i] && optionState(q, i, j) === 'correct'" class="shrink-0 text-xs font-bold">正确答案</span>
+                <span x-show="checked[i] && optionState(q, i, j) === 'wrong'" class="shrink-0 text-xs font-bold">你的选择</span>
               </button>
             </template>
           </div>
-          {# 答案 / 解析默认折叠（Alpine 折叠卡 + x-transition 展开动画） #}
-          <button @click="open = !open" class="mt-2 text-xs text-brand-600 transition-colors hover:text-brand-700 hover:underline"
-                  x-text="open ? '收起答案' : '查看答案与解析'"></button>
-          <div x-show="open" x-cloak x-transition
-               class="mt-2 rounded-lg bg-slate-50 px-3 py-2 text-sm leading-6 text-slate-700">
-            <p><span class="font-medium">答案：</span><span x-text="q.answer || '（未给出）'"></span></p>
-            <p x-show="q.explanation" class="mt-1">
-              <span class="font-medium">解析：</span><span x-text="q.explanation"></span>
-            </p>
-            <p x-show="q.chunk_id" class="mt-1 text-xs text-slate-400"
-               x-text="'依据资料块：' + q.chunk_id"></p>
+
+          {# 简答自测输入草稿区 #}
+          <div x-show="!q.options || !q.options.length" class="mt-3">
+            <label :for="'quiz-short-' + i" class="sr-only">自测思路草稿</label>
+            <textarea :id="'quiz-short-' + i" x-model="shortNotes[i]" rows="2"
+                      placeholder="可在此先写下你的解题要点，再展开标准答案对比（仅本地练习）"
+                      class="input-base text-sm"></textarea>
           </div>
-        </div>
+
+          <div class="mt-3.5 flex flex-wrap items-center gap-3">
+            <button type="button" x-show="q.type === 'single_choice' && !checked[i]"
+                    @click="checkQuestion(i)" :disabled="picked[i] == null"
+                    class="btn btn-secondary btn-sm">提交本题</button>
+            <button type="button" @click="toggleExplain(i)" :aria-expanded="Boolean(expanded[i])"
+                    class="text-xs font-semibold text-brand hover:underline"
+                    x-text="expanded[i] ? '收起答案' : '查看答案与解析'"></button>
+          </div>
+
+          <div x-show="expanded[i]" x-cloak x-transition
+               class="mt-3 rounded-2xl border border-default bg-surface-raised px-4 py-3 text-sm leading-6 text-primary">
+            <p><span class="font-semibold text-brand">参考答案：</span><span x-text="q.answer || '（未给出）'"></span></p>
+            <p x-show="q.explanation" class="mt-1.5 text-secondary">
+              <span class="font-semibold text-primary">解析说明：</span>
+              <span x-text="q.explanation"></span>
+            </p>
+            <a x-show="q.document_id && q.chunk_id" x-cloak
+               :href="'/documents/' + q.document_id + '/source?from=' + encodeURIComponent(location.pathname + location.search) + '#' + encodeURIComponent(q.chunk_id)"
+               class="mt-2.5 inline-flex items-center gap-1 text-xs font-semibold text-brand hover:underline">
+              {{ icon('link', 'h-3.5 w-3.5') }}
+              <span>查看依据原文</span>
+            </a>
+            <p x-show="!q.document_id && q.chunk_id" class="mt-1.5 text-xs text-muted" x-text="'依据资料块：' + q.chunk_id"></p>
+          </div>
+        </article>
       </template>
-      <p x-show="!questions.length" class="text-sm text-slate-400">本次未生成有效习题，请重试。</p>
+
+      <p x-show="!questions.length" role="status" class="text-sm text-muted">本次未生成有效习题，请重试。</p>
     </div>
-  </div>
+  </section>
 </div>
 {% endblock %}

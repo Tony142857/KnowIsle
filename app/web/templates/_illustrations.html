@@ -1,0 +1,34 @@
+{# 极简玻璃微徽章空状态字典宏（v1.6 同心柔光玻璃环 + 精致几何单线核心）：
+   全部采用双主题语义令牌，严禁使用硬编码色板类、内联样式属性或固定 id。 #}
+{% macro illo(name, cls='w-20 h-20') %}
+{% set _illos = {
+  'island': '<circle cx="48" cy="48" r="38" class="fill-brand-soft stroke-brand-border" stroke-width="1.25"/>'
+            '<circle cx="48" cy="48" r="26" class="stroke-brand-border" stroke-width="1.25" stroke-dasharray="3 4"/>'
+            '<path d="M27 54c0-11 7.5-17.5 17.5-18.2 2.4-.2 4 1.7 3.5 4.5-1.5 9-8 15.8-17 16-2.4.1-4-1-4-2.3Z" class="fill-brand-soft text-brand" stroke-width="1.75"/>'
+            '<path d="M38 58c0-11 7.5-17.8 18-18.8 2.4-.2 4 1.6 3.5 4.4-1.5 9.5-8.4 16.5-17.5 16.8-2.4.1-4-.9-4-2.4Z" class="fill-surface-elevated text-brand" stroke-width="1.75"/>'
+            '<circle cx="57" cy="39" r="3.2" class="fill-accent-soft stroke-accent-border" stroke-width="1.5"/>',
+  'inbox':  '<circle cx="48" cy="48" r="38" class="fill-brand-soft stroke-brand-border" stroke-width="1.25"/>'
+            '<circle cx="48" cy="48" r="26" class="stroke-brand-border" stroke-width="1.25" stroke-dasharray="3 4"/>'
+            '<rect x="28" y="33" width="40" height="30" rx="7" class="fill-surface-elevated text-brand" stroke-width="1.75"/>'
+            '<path d="M29 49h11.5l3 5h9l3-5H67" class="text-brand" stroke-width="1.75"/>'
+            '<circle cx="62" cy="33" r="3.5" class="fill-accent-soft stroke-accent-border" stroke-width="1.5"/>',
+  'shelf':  '<circle cx="48" cy="48" r="38" class="fill-brand-soft stroke-brand-border" stroke-width="1.25"/>'
+            '<circle cx="48" cy="48" r="26" class="stroke-brand-border" stroke-width="1.25" stroke-dasharray="3 4"/>'
+            '<rect x="30" y="30" width="10" height="32" rx="3" class="fill-surface-elevated text-brand" stroke-width="1.75"/>'
+            '<rect x="43" y="27" width="10" height="35" rx="3" class="fill-brand-soft text-brand" stroke-width="1.75"/>'
+            '<path d="M56 32l8 2.5-6 27-8-2.5Z" class="fill-accent-soft stroke-accent-border" stroke-width="1.75"/>'
+            '<path d="M27 64h42" class="text-muted" stroke-width="1.75"/>',
+  'search': '<circle cx="48" cy="48" r="38" class="fill-brand-soft stroke-brand-border" stroke-width="1.25"/>'
+            '<circle cx="48" cy="48" r="26" class="stroke-brand-border" stroke-width="1.25" stroke-dasharray="3 4"/>'
+            '<circle cx="45" cy="45" r="13.5" class="fill-surface-elevated text-brand" stroke-width="1.75"/>'
+            '<path d="M55 55l11 11" class="text-brand" stroke-width="2.25"/>'
+            '<circle cx="45" cy="45" r="3" class="fill-accent-soft stroke-accent-border" stroke-width="1.5"/>',
+} %}
+{% set _markup = _illos.get(name) %}
+{% if _markup is none %}
+<!-- ⚠ _illustrations.html：未知微徽章名「{{ name }}」，可用：island / inbox / shelf / search -->
+{% else %}
+<svg class="{{ cls }}" viewBox="0 0 96 96" fill="none" stroke="currentColor" stroke-width="1.75"
+     stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{{ _markup|safe }}</svg>
+{% endif %}
+{% endmacro %}

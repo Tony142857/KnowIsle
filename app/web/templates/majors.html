@@ -1,32 +1,83 @@
 {% extends "base.html" %}
 {% block title %}课程空间 · 知屿 KnowIsle{% endblock %}
+{% block head %}<script src="/static/js/pages/majors.js"></script>{% endblock %}
 {% block content %}
-<div class="mb-6">
-  <h1 class="text-2xl font-bold text-slate-800">课程空间</h1>
-  <p class="mt-1 text-sm text-slate-500">
-    {{ college_name or '本站' }} · 专业 → 课程 → 资料库 + AI 问答 + 讨论 + 贡献榜（§4.1）
-  </p>
-</div>
+{% from "_icons.html" import icon %}
+{% from "_illustrations.html" import illo %}
+{% from "_page_header.html" import page_header %}
+{{ page_header('课程空间',
+                subtitle=(college_name or '本站') ~ ' · 按专业组织课程知识岛屿：资料库 + AI 问答 + 讨论 + 贡献榜',
+                icon='graduation-cap',
+                eyebrow='知识群岛导航') }}
 
 {% if majors %}
-<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-  {% for m in majors %}
-  <a href="/majors/{{ m.id }}"
-     class="block rounded-lg border border-slate-200 bg-white p-5 hover:border-sky-300 hover:shadow-sm transition">
-    <div class="flex items-center justify-between">
-      <h2 class="font-semibold text-slate-700">{{ m.name }}</h2>
-      {% if m.code %}<span class="text-xs text-slate-400">{{ m.code }}</span>{% endif %}
+<div x-data="majorFilter()">
+  <div class="glass-card p-4 sm:p-5">
+    <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div class="min-w-0 flex-1">
+        <label for="major-filter" class="field-label">筛选专业</label>
+        <div class="relative mt-1.5 max-w-md">
+          <span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted">
+            {{ icon('search', 'h-4 w-4') }}
+          </span>
+          <input id="major-filter" type="search" x-model.debounce.150ms="query"
+                 placeholder="输入专业名称或专业代码，如 计算机 / 0809" autocomplete="off"
+                 class="input-base pl-9">
+        </div>
+      </div>
+      <div class="flex items-center gap-2 self-start sm:self-end">
+        <span class="badge badge-brand num" role="status"
+              x-text="query ? '匹配 ' + visibleCount + ' 个专业' : '共 ' + visibleCount + ' 个专业'">
+          共 {{ majors|length }} 个专业
+        </span>
+        <button type="button" x-show="query" x-cloak @click="query = ''" class="btn btn-ghost btn-sm">清空</button>
+      </div>
     </div>
-    <p class="mt-2 text-sm text-slate-500">{{ m.course_count }} 个课程空间</p>
-  </a>
-  {% endfor %}
+  </div>
+
+  <div class="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+    {% for m in majors %}
+    <a href="/majors/{{ m.id }}" data-major-name="{{ (m.name ~ ' ' ~ (m.code or ''))|lower }}"
+       x-show="matches($el.dataset.majorName)" data-major-card data-reveal
+       class="glass-card glass-card-hover group flex flex-col justify-between p-5 sm:p-6">
+      <div>
+        <div class="flex items-start justify-between gap-3">
+          <span class="bento-icon">{{ icon('graduation-cap', 'h-6 w-6') }}</span>
+          {% if m.code %}<span class="badge badge-slate font-mono">{{ m.code }}</span>{% endif %}
+        </div>
+        <h2 class="mt-4 font-display text-card-title text-primary transition-colors group-hover:text-brand">{{ m.name }}</h2>
+      </div>
+      <div class="mt-5 flex items-center justify-between gap-2 border-t border-default pt-3 text-xs">
+        <span class="inline-flex items-center gap-1.5 font-medium text-secondary">
+          {{ icon('book-open', 'h-4 w-4 text-brand') }}
+          <span class="num">{{ m.course_count }}</span> 个课程空间
+        </span>
+        <span class="inline-flex items-center gap-1 font-semibold text-brand">
+          <span>进入专业</span>
+          {{ icon('chevron-right', 'h-4 w-4 transition-transform group-hover:translate-x-1') }}
+        </span>
+      </div>
+    </a>
+    {% endfor %}
+  </div>
+
+  <div x-show="query && visibleCount === 0" x-cloak class="empty-state glass-card mt-6 py-12">
+    {{ illo('search', 'mx-auto w-16 h-16 sm:w-20 sm:h-20') }}
+    <p class="mt-3 text-sm font-medium text-secondary">没有匹配的专业</p>
+    <p class="mt-1 text-xs text-muted">换个关键词或专业代码前缀试试。</p>
+    <button type="button" @click="query = ''" class="btn btn-secondary btn-sm mt-4">清空筛选</button>
+  </div>
 </div>
 {% else %}
-<div class="rounded-lg border border-dashed border-slate-300 bg-white p-12 text-center text-slate-400">
-  <p>暂未导入专业名单</p>
-  <p class="mt-2 text-xs">管理员可在容器内执行
-    <code class="rounded bg-slate-100 px-1">python scripts/init_majors.py majors.csv</code>
-    批量导入（§4.1）</p>
+<div class="empty-state glass-card py-14">
+  {{ illo('island', 'mx-auto w-16 h-16 sm:w-20 sm:h-20') }}
+  <p class="mt-4 text-base font-semibold text-primary">暂未导入专业名单，知识岛屿还在筹建中</p>
+  <p class="mt-2 text-sm text-muted">
+    管理员可在容器内执行
+    <code class="rounded bg-surface-inset px-1.5 py-0.5 font-mono text-xs text-primary">python scripts/init_majors.py majors.csv</code>
+    批量导入专业列表（§4.1）。
+  </p>
+  <a href="/" class="btn btn-secondary mt-6">{{ icon('home', 'h-4 w-4') }} 返回首页</a>
 </div>
 {% endif %}
 {% endblock %}

@@ -10,11 +10,13 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import get_settings
 from app.identity import cas, email_fallback
 from app.identity.rbac import get_current_user
+from app.identity.redirects import safe_next_path
 from app.identity.session import create_session, destroy_session, issue_jwt
 from app.storage.cache import get_redis
 from app.storage.db import get_db
@@ -33,6 +35,7 @@ class EmailVerifyRequest(BaseModel):
     student_no: str = Field(min_length=1, max_length=32)
     email: EmailStr
     code: str = Field(min_length=6, max_length=6)
+    next: str | None = None
     # 首次登录建档补全（§3.1：邮箱通道拿不到学籍信息，需用户补全；老用户忽略）
     real_name: str | None = Field(default=None, max_length=64)
     nickname: str | None = Field(default=None, min_length=2, max_length=32)
@@ -69,6 +72,31 @@ async def _issue_session(response: Response, user_id: int) -> None:
         samesite="lax",
         secure=settings.session_cookie_secure,  # 云端 https 部署置 true（v0.9）
     )
+
+
+async def _login_existing_user(
+    response: Response,
+    db: AsyncSession,
+    redis,
+    payload: EmailVerifyRequest,
+    user: User,
+    provider: str,
+    next_path: str | None,
+) -> dict:
+    identity = (
+        await db.execute(
+            select(AuthIdentity).where(
+                AuthIdentity.provider == provider,
+                AuthIdentity.external_id == payload.student_no,
+            )
+        )
+    ).scalar_one_or_none()
+    bound_email = (identity.raw_profile or {}).get("email") if identity else None
+    if bound_email and bound_email.lower() != payload.email.lower():
+        raise HTTPException(status_code=401, detail="学号与绑定邮箱不一致")
+    await email_fallback.verify_code(redis, payload.student_no, payload.code)
+    await _issue_session(response, user.id)
+    return {"need_profile": False, "user": _user_brief(user), "next": next_path}
 
 
 # ---------------------------------------------------------------------------
@@ -128,6 +156,10 @@ async def verify_email_code(
 
     验证码先校验不销毁，登录/建档成功才消耗——避免「需补全资料」中间态吞掉验证码。
     """
+    try:
+        next_path = safe_next_path(payload.next)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail="非法的登录回跳地址") from exc
     redis = get_redis()
     if not await email_fallback.verify_code(redis, payload.student_no, payload.code,
                                             consume=False):
@@ -139,24 +171,13 @@ async def verify_email_code(
 
     provider = cas.current_provider()
     if user is not None:
-        identity = (
-            await db.execute(
-                select(AuthIdentity).where(
-                    AuthIdentity.provider == provider,
-                    AuthIdentity.external_id == payload.student_no,
-                )
-            )
-        ).scalar_one_or_none()
-        bound_email = (identity.raw_profile or {}).get("email") if identity else None
-        if bound_email and bound_email.lower() != payload.email.lower():
-            raise HTTPException(status_code=401, detail="学号与绑定邮箱不一致")
-        await email_fallback.verify_code(redis, payload.student_no, payload.code)
-        await _issue_session(response, user.id)
-        return {"need_profile": False, "user": _user_brief(user)}
+        return await _login_existing_user(
+            response, db, redis, payload, user, provider, next_path
+        )
 
     # 首次登录：需补全学籍资料后建档（社区内仅展示昵称，§3.1 隐私要求）
     if not (payload.real_name and payload.nickname):
-        return {"need_profile": True, "required": ["real_name", "nickname", "grade", "major_id"]}
+        return {"need_profile": True, "required": ["real_name", "nickname"]}
 
     if payload.major_id is not None and await db.get(Major, payload.major_id) is None:
         raise HTTPException(status_code=422, detail="专业不存在")
@@ -173,25 +194,41 @@ async def verify_email_code(
         grade=payload.grade,
         major_id=payload.major_id,
     )
-    db.add(user)
-    await db.flush()
-    db.add(
-        AuthIdentity(
-            user_id=user.id,
-            provider=provider,
-            external_id=payload.student_no,
-            raw_profile={
-                "email": payload.email,
-                "grade": payload.grade,
-                "registered_via": provider,
-            },
+    try:
+        db.add(user)
+        await db.flush()
+        db.add(
+            AuthIdentity(
+                user_id=user.id,
+                provider=provider,
+                external_id=payload.student_no,
+                raw_profile={
+                    "email": payload.email,
+                    "grade": payload.grade,
+                    "registered_via": provider,
+                },
+            )
         )
-    )
-    await db.commit()
+        await db.commit()
+    except IntegrityError as exc:
+        await db.rollback()
+        user = (
+            await db.execute(select(User).where(User.student_no == payload.student_no))
+        ).scalar_one_or_none()
+        if user is not None:
+            return await _login_existing_user(
+                response, db, redis, payload, user, provider, next_path
+            )
+        nickname_taken = (
+            await db.execute(select(User.id).where(User.nickname == payload.nickname))
+        ).scalar_one_or_none()
+        if nickname_taken is not None:
+            raise HTTPException(status_code=422, detail="昵称已被使用") from exc
+        raise
     await email_fallback.verify_code(redis, payload.student_no, payload.code)
     logger.info("[email_fallback] 新用户建档 student_no=%s user_id=%s", payload.student_no, user.id)
     await _issue_session(response, user.id)
-    return {"need_profile": False, "user": _user_brief(user)}
+    return {"need_profile": False, "user": _user_brief(user), "next": next_path}
 
 
 # ---------------------------------------------------------------------------

@@ -1,0 +1,15 @@
+app/web/static/vendor/*.min.js -text
+app/web/static/vendor/**/*.min.js -text
+app/web/static/vendor/**/*.min.css -text
+app/web/static/vendor/**/*.woff2 binary
+app/web/static/fonts/*.woff2 binary
+app/web/static/dist/*.css -text
+app/web/static/dist/*.js -text
+app/web/static/vendor/**/*.js -text
+app/web/static/vendor/**/*.txt -text
+app/web/static/fonts/*.txt -text
+client/assets/*.ico binary
+client/assets/*.png binary
+
+# 构建脚本使用 LF（Git Bash/Linux/Docker 内直接执行）
+*.sh text eol=lf

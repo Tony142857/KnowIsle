@@ -9,6 +9,7 @@ from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
 import pytest
+from sqlalchemy.exc import IntegrityError
 
 from app.api import admin as admin_api
 from app.api import documents as documents_api
@@ -30,6 +31,7 @@ from app.storage.models import (
     ResourceRating,
     ReviewTask,
     User,
+    Vote,
 )
 
 from .fakestack import (
@@ -53,6 +55,7 @@ from .fakestack import (
     make_resource,
     make_task,
     make_user,
+    recording_async,
 )
 
 USER = make_user(1)
@@ -160,7 +163,7 @@ def test_create_post_experience_enqueues_summary(monkeypatch):
     with http_client(session, USER) as client:
         resp = client.post(
             "/api/posts/",
-            json={"board": "experience", "title": "保研经验", "content": "正文",
+            json={"board": "experience", "title": "保研经验", "content": "## 背景\n正文",
                   "tags": ["保研", "保研", "夏令营"]},  # 标签去重
         )
     assert resp.status_code == 201
@@ -286,6 +289,22 @@ def test_get_post_404_and_anonymous_qa_pending(monkeypatch):
     assert body["vote_score"] == 7 and body["my_vote"] == 0
     assert body["ai_answer_status"] == "pending"
     assert body["ai_citations"] == []
+
+
+def test_get_post_count_view_false_skips_increment(monkeypatch):
+    """AI 状态轮询使用 count_view=false，不应把帖子浏览量刷高。"""
+    redis, _ = _patch_posts_common(monkeypatch)
+    redis.kv[ai_answer_key(7)] = "pending"
+    post = make_post(7, board="qa", ai_first_answer=None)
+    session = FakeSession(
+        gets={(Post, 7): post, (User, 1): make_user(1)},
+        results=[FakeResult(scalar=0)],
+    )
+    with http_client(session, None) as client:
+        resp = client.get("/api/posts/7", params={"count_view": "false"})
+    assert resp.status_code == 200
+    assert post.view_count == 10  # 默认 make_post 初始值，未自增
+    assert resp.json()["view_count"] == 10
 
 
 def test_get_post_logged_in_with_ai_answer_and_citations(monkeypatch):
@@ -482,11 +501,14 @@ def test_accept_comment_bounty_settles_escrow(monkeypatch):
 # ---------------------------------------------------------------------------
 
 
-def _upload(client, name="笔记.pdf", data=b"pdf-bytes", course_id="5"):
+def _upload(client, name="笔记.pdf", data=b"pdf-bytes", course_id="5", chapter_id=None):
+    form = {"course_id": course_id}
+    if chapter_id is not None:
+        form["chapter_id"] = chapter_id
     return client.post(
         "/api/documents/",
         files={"file": (name, data, "application/pdf")},
-        data={"course_id": course_id},
+        data=form,
     )
 
 
@@ -564,13 +586,52 @@ def test_upload_document_dedup_and_failed_retry(monkeypatch):
     assert pool.jobs == [("parse_document", 12)]
 
 
+def test_upload_document_chapter_id_rejected(monkeypatch):
+    """§20.5 B3：上传传非空 chapter_id 显式 422（章节由解析自动构建，不支持人工挂载）。"""
+    _patch_documents(monkeypatch)
+    gets = {(Course, 5): make_course(scope="personal", owner_id=1)}
+    with http_client(FakeSession(gets=gets), USER) as client:
+        resp = _upload(client, chapter_id="8")
+    assert resp.status_code == 422
+    assert "章节由解析自动构建" in resp.json()["detail"]
+
+
+class _RaceCommitSession(FakeSession):
+    """首次 commit 抛 IntegrityError（模拟并发写入撞唯一约束），其后正常。"""
+
+    async def commit(self):
+        if self.commits == 0:
+            self.commits += 1
+            raise IntegrityError("INSERT", {}, Exception("duplicate key"))
+        await super().commit()
+
+
+def test_upload_document_integrity_race_falls_back_to_dedup(monkeypatch):
+    """§20.5 B1（迁移⑦）：并发上传同一文件撞部分唯一索引 → 回落去重响应，不出 500。"""
+    _patch_documents(monkeypatch)
+    store = FakeObjectStore()
+    monkeypatch.setattr(documents_api, "object_store", store)
+    gets = {(Course, 5): make_course(scope="personal", owner_id=1)}
+    winner = make_doc(11, owner_id=1, status="parsing")
+    session = _RaceCommitSession(gets=gets, results=[
+        FakeResult(rows=[]),          # 去重预查：无同 md5 文档
+        FakeResult(rows=[winner]),    # 冲突 rollback 后重查：对方已建档
+    ])
+    with http_client(session, USER) as client:
+        resp = _upload(client)
+    assert resp.status_code == 202
+    assert resp.json() == {"document_id": 11, "status": "parsing", "dedup": True}
+    assert session.rollbacks == 1
+
+
 def test_document_status_and_chunks_permission():
     doc = make_doc(11, owner_id=1)
     # 状态轮询：本人可见，附切块数；他人 404
     session = FakeSession(gets={(Document, 11): doc}, results=[FakeResult(scalar=4)])
     with http_client(session, USER) as client:
         body = client.get("/api/documents/11/status").json()
-    assert body == {"document_id": 11, "file_name": "笔记.pdf", "status": "parsed", "chunk_count": 4}
+    assert body == {"document_id": 11, "file_name": "笔记.pdf", "status": "parsed",
+                    "chunk_count": 4, "parse_error": None}
     with http_client(FakeSession(gets={(Document, 11): doc}), make_user(2)) as client:
         assert client.get("/api/documents/11/status").status_code == 404
     # 切块：个人文档他人 404；admin 可见；public 文档任何登录用户可见
@@ -583,8 +644,10 @@ def test_document_status_and_chunks_permission():
         body = client.get("/api/documents/11/chunks").json()
     assert body["items"][0]["chapter_title"] == "第 1 章"
     public_doc = make_doc(12, owner_id=9, scope="public")
-    session = FakeSession(gets={(Document, 12): public_doc},
-                          results=[FakeResult(rows=[(chunk, None)])])
+    session = FakeSession(
+        gets={(Document, 12): public_doc, (Course, 5): make_course()},
+        results=[FakeResult(rows=[(chunk, None)])],
+    )
     with http_client(session, make_user(2)) as client:
         assert client.get("/api/documents/12/chunks").status_code == 200
 
@@ -632,8 +695,12 @@ def test_submit_to_public_success_and_conflicts(monkeypatch):
         resp = client.post("/api/documents/11/submit", json={"title": "笔记", "course_id": 5})
     assert resp.status_code == 201
     body = resp.json()
-    assert body == {"resource_id": 21, "review_status": "pending",
-                    "review_task_id": 41, "resubmit": True}
+    assert body["resource_id"] == 21
+    assert body["review_status"] == "pending"
+    assert body["review_task_id"] == 41
+    assert body["resubmit"] is True
+    assert body["precheck_queued"] is True
+    assert body["preview_pending"] is False
     assert pool.jobs == [("precheck_submission", 41)]
     # 审核中 / 已上架冲突
     for error, detail in (("duplicate", "该资料已在审核中"), ("approved", "该资料已上架")):
@@ -700,6 +767,7 @@ def test_get_resource_visibility_and_preview_flag():
         (Resource, 21): make_resource(),
         (Document, 11): word_doc,
         (User, 9): uploader,
+        (Course, 5): make_course(),
     }
     session = FakeSession(gets=gets, results=[
         FakeResult(scalar=4),                       # my_rating
@@ -728,7 +796,7 @@ def test_preview_resource_permission_and_streams(monkeypatch):
     assert resp.content == "# 标题".encode()
     # 已上架 pdf：任何登录用户直接流式预览
     pdf_doc = make_doc(11, owner_id=9, file_type="pdf_textbook")
-    gets = {(Resource, 21): make_resource(), (Document, 11): pdf_doc}
+    gets = {(Resource, 21): make_resource(), (Course, 5): make_course(), (Document, 11): pdf_doc}
     with http_client(FakeSession(gets=gets), USER) as client:
         resp = client.get("/api/resources/21/preview")
     assert resp.status_code == 200
@@ -738,7 +806,7 @@ def test_preview_resource_permission_and_streams(monkeypatch):
 def test_preview_resource_office_transitional_states(monkeypatch):
     _patch_resources(monkeypatch, store=FakeObjectStore({"preview/12/m.pdf": b"pdf"}))
     word_doc = make_doc(11, owner_id=9, file_type="word")
-    gets = {(Resource, 21): make_resource(), (Document, 11): word_doc}
+    gets = {(Resource, 21): make_resource(), (Course, 5): make_course(), (Document, 11): word_doc}
     # 转换产物未就绪：409 预览生成中
     public_copy = make_doc(12, scope="public", preview_key=None)
     session = FakeSession(gets=gets, results=[FakeResult(rows=[public_copy])])
@@ -757,13 +825,19 @@ def test_download_resource_not_approved_and_paid(monkeypatch):
     _, store, grants = _patch_resources(monkeypatch,
                                         store=FakeObjectStore({"k/11": b"data"}))
     # 未上架：本人/admin 也不可下载
-    gets = {(Resource, 21): make_resource(review_status="pending", uploader_id=1)}
+    gets = {
+        (Resource, 21): make_resource(review_status="pending", uploader_id=1),
+        (Document, 11): make_doc(11, owner_id=1),
+    }
     with http_client(FakeSession(gets=gets), USER) as client:
         assert client.get("/api/resources/21/download").status_code == 404
     # 付费下载：扣分 + 80% 分成给上传者
     resource = make_resource(download_cost=10, uploader_id=9)
     doc = make_doc(11, owner_id=9)
-    gets = {(Resource, 21): resource, (Document, 11): doc, (User, 1): make_user(1, score=100)}
+    gets = {
+        (Resource, 21): resource, (Course, 5): make_course(),
+        (Document, 11): doc, (User, 1): make_user(1, score=100),
+    }
     session = FakeSession(gets=gets)
     with http_client(session, USER) as client:
         resp = client.get("/api/resources/21/download")
@@ -780,6 +854,12 @@ def test_download_resource_not_approved_and_paid(monkeypatch):
         resp = client.get("/api/resources/21/download")
         assert resp.status_code == 422 and "贡献分不足" in resp.json()["detail"]
     assert grants.calls == []
+    # 上传者下载自己的付费资源：不扣分、不分成（与前端隐藏费用一致）
+    grants.calls.clear()
+    with http_client(FakeSession(gets=gets), make_user(9, score=100)) as client:
+        resp = client.get("/api/resources/21/download")
+    assert resp.status_code == 200 and resp.content == b"data"
+    assert grants.calls == []
 
 
 def test_download_resource_free_reward_and_redis_failure(monkeypatch):
@@ -788,7 +868,7 @@ def test_download_resource_free_reward_and_redis_failure(monkeypatch):
                                         store=FakeObjectStore({"k/11": b"data"}))
     resource = make_resource(download_cost=0, uploader_id=9)
     doc = make_doc(11, owner_id=9)
-    gets = {(Resource, 21): resource, (Document, 11): doc}
+    gets = {(Resource, 21): resource, (Course, 5): make_course(), (Document, 11): doc}
     # 免费下载：首次下载给上传者 +1（Redis 去重 + 每日上限计数）
     with http_client(FakeSession(gets=gets), USER) as client:
         assert client.get("/api/resources/21/download").status_code == 200
@@ -815,11 +895,26 @@ def test_download_resource_free_reward_tolerates_redis_down(monkeypatch):
 
     monkeypatch.setattr(resources_api, "get_redis", _broken)
     resource = make_resource(download_cost=0, uploader_id=9)
-    gets = {(Resource, 21): resource, (Document, 11): make_doc(11, owner_id=9)}
+    gets = {(Resource, 21): resource, (Course, 5): make_course(), (Document, 11): make_doc(11, owner_id=9)}
     with http_client(FakeSession(gets=gets), USER) as client:
         resp = client.get("/api/resources/21/download")
     assert resp.status_code == 200  # Redis 故障跳过奖励不阻塞下载
     assert grants.calls == []
+
+
+def test_download_reward_database_error_is_not_misreported_as_redis_failure(monkeypatch):
+    _patch_resources(monkeypatch, store=FakeObjectStore({"k/11": b"data"}))
+    resource = make_resource(download_cost=0, uploader_id=9)
+    gets = {(Resource, 21): resource, (Course, 5): make_course(), (Document, 11): make_doc(11, owner_id=9)}
+
+    async def _fail(*_args, **_kwargs):
+        raise RuntimeError("database failure")
+
+    monkeypatch.setattr(resources_api, "grant_score", _fail)
+    with http_client(FakeSession(gets=gets), USER) as client, pytest.raises(
+        RuntimeError, match="database failure"
+    ):
+        client.get("/api/resources/21/download")
 
 
 def test_rate_resource_rules_and_upsert():
@@ -827,17 +922,23 @@ def test_rate_resource_rules_and_upsert():
     gets = {(Resource, 21): make_resource(review_status="pending")}
     with http_client(FakeSession(gets=gets), USER) as client:
         assert client.post("/api/resources/21/rating", json={"stars": 5}).status_code == 404
-    gets = {(Resource, 21): make_resource(uploader_id=1)}
+    gets = {
+        (Resource, 21): make_resource(uploader_id=1),
+        (Course, 5): make_course(),
+    }
     with http_client(FakeSession(gets=gets), USER) as client:
         resp = client.post("/api/resources/21/rating", json={"stars": 5})
         assert resp.status_code == 422 and "不能给自己的资源评分" in resp.json()["detail"]
         assert client.post("/api/resources/21/rating", json={"stars": 0}).status_code == 422
     # 首次评分：新增 ResourceRating 并回写平均分
     resource = make_resource()
-    session = FakeSession(gets={(Resource, 21): resource}, results=[
-        FakeResult(scalar=None),        # 无既有评分
-        FakeResult(rows=[(4.0, 1)]),    # avg / count
-    ])
+    session = FakeSession(
+        gets={(Resource, 21): resource, (Course, 5): make_course()},
+        results=[
+            FakeResult(scalar=None),        # 无既有评分
+            FakeResult(rows=[(4.0, 1)]),    # avg / count
+        ],
+    )
     with http_client(session, USER) as client:
         body = client.post("/api/resources/21/rating", json={"stars": 4}).json()
     assert body == {"rating": 4.0, "rating_count": 1, "my_rating": 4}
@@ -846,14 +947,47 @@ def test_rate_resource_rules_and_upsert():
     # 重复评分：覆盖原记录
     existing = SimpleNamespace(id=1, user_id=1, resource_id=21, stars=4)
     resource = make_resource(rating=4.0, rating_count=1)
-    session = FakeSession(gets={(Resource, 21): resource}, results=[
-        FakeResult(scalar=existing),
-        FakeResult(rows=[(3.0, 1)]),
-    ])
+    session = FakeSession(
+        gets={(Resource, 21): resource, (Course, 5): make_course()},
+        results=[
+            FakeResult(scalar=existing),
+            FakeResult(rows=[(3.0, 1)]),
+        ],
+    )
     with http_client(session, USER) as client:
         body = client.post("/api/resources/21/rating", json={"stars": 2}).json()
     assert existing.stars == 2
     assert body["rating"] == 3.0 and body["my_rating"] == 2
+
+
+class _RaceFlushSession(FakeSession):
+    """首次 flush 抛 IntegrityError（模拟并发首评撞唯一约束），其后正常。"""
+
+    async def flush(self):
+        if self.rollbacks == 0:
+            raise IntegrityError("INSERT", {}, Exception("duplicate key"))
+        await super().flush()
+
+
+def test_rate_resource_integrity_race_falls_back_to_update():
+    """§20.5 B1：并发首评撞 (user_id, resource_id) 唯一约束 → rollback 后走
+    update 路径返回（幂等覆盖语义），不出 500。"""
+    resource = make_resource()
+    existing = SimpleNamespace(id=1, user_id=1, resource_id=21, stars=4)
+    session = _RaceFlushSession(
+        gets={(Resource, 21): resource, (Course, 5): make_course()},
+        results=[
+        FakeResult(scalar=None),        # 预查：无既有评分
+        FakeResult(scalar=existing),    # 冲突 rollback 后重查：对方已插入
+        FakeResult(rows=[(2.0, 1)]),    # avg / count
+    ])
+    with http_client(session, USER) as client:
+        resp = client.post("/api/resources/21/rating", json={"stars": 2})
+    assert resp.status_code == 200
+    body = resp.json()
+    assert existing.stars == 2  # 走了 update 路径覆盖对方行
+    assert body["rating"] == 2.0 and body["my_rating"] == 2
+    assert session.rollbacks == 1
 
 
 def test_clone_resource_guards():
@@ -862,8 +996,8 @@ def test_clone_resource_guards():
         assert client.post("/api/resources/21/clone").status_code == 404
     src_doc = make_doc(11, owner_id=9, scope="public")
     for gets in (
-        {(Resource, 21): make_resource(), (Document, 11): src_doc},
-        {(Resource, 21): make_resource(), (Document, 11): src_doc,
+        {(Resource, 21): make_resource(), (Course, 5): make_course(), (Document, 11): src_doc},
+        {(Resource, 21): make_resource(), (Course, 5): make_course(), (Document, 11): src_doc,
          (Course, 7): make_course(7, scope="personal", owner_id=9)},
     ):
         with http_client(FakeSession(gets=gets), USER) as client:
@@ -874,7 +1008,7 @@ def test_clone_resource_guards():
 def test_clone_resource_idempotent_hit():
     src_doc = make_doc(11, owner_id=9, scope="public")
     existing = make_doc(55, owner_id=1, course_id=7)
-    gets = {(Resource, 21): make_resource(), (Document, 11): src_doc}
+    gets = {(Resource, 21): make_resource(), (Course, 5): make_course(), (Document, 11): src_doc}
     session = FakeSession(gets=gets, results=[FakeResult(rows=[existing])])
     with http_client(session, USER) as client:
         body = client.post("/api/resources/21/clone").json()
@@ -888,10 +1022,13 @@ def test_clone_resource_success_with_explicit_course(monkeypatch):
     monkeypatch.setattr(resources_api, "get_embedding", lambda: embedding)
     monkeypatch.setattr(resources_api, "get_vector_store", lambda: vector_store)
     monkeypatch.setattr(resources_api, "invalidate_bm25",
-                        lambda *args: invalidated.append(args))
+                        recording_async(invalidated))
     src_doc = make_doc(11, owner_id=9, scope="public", preview_key="preview/11/m.pdf")
     target = make_course(7, scope="personal", owner_id=1)
-    gets = {(Resource, 21): make_resource(), (Document, 11): src_doc, (Course, 7): target}
+    gets = {
+        (Resource, 21): make_resource(), (Course, 5): make_course(),
+        (Document, 11): src_doc, (Course, 7): target,
+    }
     chunks = [make_chunk("pub_d11_00001", 11), make_chunk("pub_d11_00002", 11, id=2)]
     session = FakeSession(gets=gets, results=[
         FakeResult(rows=[]),       # 幂等检查：无同 storage_key 文档
@@ -918,11 +1055,11 @@ def test_clone_resource_default_course_and_preview_fallback(monkeypatch):
     _, _, _ = _patch_resources(monkeypatch)
     monkeypatch.setattr(resources_api, "get_embedding", FakeEmbedding)
     monkeypatch.setattr(resources_api, "get_vector_store", FakeVectorStore)
-    monkeypatch.setattr(resources_api, "invalidate_bm25", lambda *a: None)
+    monkeypatch.setattr(resources_api, "invalidate_bm25", async_value(None))
     # 原件无 preview_key：回退取终审派生 public 副本的预览键
     src_doc = make_doc(11, owner_id=9, scope="public", preview_key=None)
     public_copy = make_doc(12, scope="public", preview_key="preview/12/m.pdf")
-    gets = {(Resource, 21): make_resource(), (Document, 11): src_doc}
+    gets = {(Resource, 21): make_resource(), (Course, 5): make_course(), (Document, 11): src_doc}
     session = FakeSession(gets=gets, results=[
         FakeResult(rows=[]),               # 幂等检查
         FakeResult(rows=[]),               # 无既有「公共库克隆」课程
@@ -948,10 +1085,13 @@ def test_clone_resource_empty_chunks_skips_embedding(monkeypatch):
     monkeypatch.setattr(resources_api, "get_vector_store", FakeVectorStore)
     invalidated = []
     monkeypatch.setattr(resources_api, "invalidate_bm25",
-                        lambda *args: invalidated.append(args))
+                        recording_async(invalidated))
     src_doc = make_doc(11, owner_id=9, scope="public", preview_key="pk")
     target = make_course(7, scope="personal", owner_id=1)
-    gets = {(Resource, 21): make_resource(), (Document, 11): src_doc, (Course, 7): target}
+    gets = {
+        (Resource, 21): make_resource(), (Course, 5): make_course(),
+        (Document, 11): src_doc, (Course, 7): target,
+    }
     session = FakeSession(gets=gets, results=[
         FakeResult(rows=[]),  # 幂等检查
         FakeResult(rows=[]),  # 源 chunks 为空
@@ -961,6 +1101,58 @@ def test_clone_resource_empty_chunks_skips_embedding(monkeypatch):
     assert resp.status_code == 201
     assert embedding.calls == []      # 无 chunks 不向量化
     assert invalidated == []          # 也不失效 BM25 缓存
+
+
+# ---------------------------------------------------------------------------
+# /api/votes：目标状态校验（§20.5 B4）与并发幂等收口（§20.5 B1）
+# ---------------------------------------------------------------------------
+
+
+def test_vote_target_state_validation():
+    # closed 帖投票 422
+    closed_post = make_post(1, status="closed")
+    with http_client(FakeSession(gets={(Post, 1): closed_post}), USER) as client:
+        resp = client.post("/api/votes", json={"target_type": "post", "target_id": 1, "value": 1})
+    assert resp.status_code == 422 and "帖子已关闭" in resp.json()["detail"]
+    # 资源仅 approved 可投（其余 404，与收藏口径一致）
+    pending = make_resource(review_status="pending")
+    with http_client(FakeSession(gets={(Resource, 21): pending}), USER) as client:
+        resp = client.post("/api/votes", json={"target_type": "resource", "target_id": 21, "value": 1})
+    assert resp.status_code == 404
+    # 评论投票随所属帖：帖子 closed 时评论投票也 422
+    comment = make_comment(31, post_id=1)
+    gets = {(Comment, 31): comment, (Post, 1): closed_post}
+    with http_client(FakeSession(gets=gets), USER) as client:
+        resp = client.post("/api/votes", json={"target_type": "comment", "target_id": 31, "value": 1})
+    assert resp.status_code == 422
+
+
+def test_vote_normal_insert_and_score():
+    post = make_post(1)
+    session = FakeSession(gets={(Post, 1): post}, results=[
+        FakeResult(scalar=None),   # 无既有投票
+        FakeResult(scalar=1),      # 总分聚合
+    ])
+    with http_client(session, USER) as client:
+        body = client.post("/api/votes", json={"target_type": "post", "target_id": 1, "value": 1}).json()
+    assert body == {"target_type": "post", "target_id": 1, "my_vote": 1, "score": 1}
+    assert any(isinstance(o, Vote) for o in session.added)
+
+
+def test_vote_integrity_race_returns_current_state():
+    """§20.5 B1：并发首次投票撞唯一约束 → rollback 后重查当前状态返回（幂等），不出 500。"""
+    post = make_post(1)
+    session = _RaceCommitSession(gets={(Post, 1): post}, results=[
+        FakeResult(scalar=None),   # 预查：无既有投票
+        FakeResult(scalar=1),      # 冲突后重查我的投票（对方已插入同值）
+        FakeResult(scalar=2),      # 重查总分
+    ])
+    with http_client(session, USER) as client:
+        resp = client.post("/api/votes", json={"target_type": "post", "target_id": 1, "value": 1})
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["my_vote"] == 1 and body["score"] == 2
+    assert session.rollbacks == 1
 
 
 # ---------------------------------------------------------------------------
@@ -1040,8 +1232,8 @@ def test_final_review_verdict_flows(monkeypatch):
     with http_client(FakeSession(), ADMIN) as client:
         resp = client.post("/api/admin/review/final", json={"task_id": 41, "verdict": "approve"})
         assert resp.status_code == 404
-    # 驳回必须填写理由；其他领域错误统一 404
-    for error, status in (("comment_required", 422), ("task_done", 404)):
+    # 驳回必须填写理由；阶段已推进 422；其他领域错误统一 404
+    for error, status in (("comment_required", 422), ("stage", 422), ("task_done", 404)):
         async def _raise(*_a, _e=error):
             raise ValueError(_e)
         monkeypatch.setattr(admin_api, "final_verdict", _raise)
@@ -1063,7 +1255,9 @@ def test_final_review_verdict_flows(monkeypatch):
         resp = client.post("/api/admin/review/final",
                            json={"task_id": 41, "verdict": "approve"})
     assert resp.status_code == 200
-    assert resp.json() == {"resource_id": 21, "review_status": "approved", "score_granted": 20}
+    assert resp.json()["review_status"] == "approved"
+    assert resp.json()["score_granted"] == 20
+    assert resp.json()["queued"] == {"preview": True, "chapter_summaries": True}
     assert pool.jobs == [("convert_preview", 55), ("backfill_chapter_summaries", 5)]
     audit = next(o for o in session.added if isinstance(o, AuditLog))
     assert audit.action == "final_verdict"
@@ -1153,6 +1347,21 @@ def test_reassign_auto_merge_and_escalate(monkeypatch):
     assert notifications[0].type == "review_escalate" and notifications[0].user_id == 50
 
 
+    # 无可用新协审员但有已提交意见者：保留意见者并直送终审，避免任务卡死
+    task, gets = _reassign_gets()
+    monkeypatch.setattr(admin_api, "assign_reviewers", async_value([]))
+    session = FakeSession(gets=gets, results=[
+        FakeResult(rows=[3]),           # 3 已提交意见
+        FakeResult(rows=[admin2]),      # 在职管理员
+    ])
+    with http_client(session, ADMIN) as client:
+        resp = client.post("/api/admin/review/reassign", json={"task_id": 41})
+    assert resp.json() == {"task_id": 41, "assignee_ids": [3], "escalated": True}
+    assert task.stage == "final" and task.assignee_ids == [3]
+    notifications = [o for o in session.added if isinstance(o, Notification)]
+    assert notifications[0].type == "review_escalate" and notifications[0].user_id == 50
+
+
 def test_direct_review_flows(monkeypatch):
     task = make_task(41, stage="co_review")
     with http_client(FakeSession(), ADMIN) as client:
@@ -1184,7 +1393,9 @@ def test_direct_review_flows(monkeypatch):
     with http_client(session, ADMIN) as client:
         resp = client.post("/api/admin/review/direct",
                            json={"task_id": 41, "verdict": "approve"})
-    assert resp.json() == {"resource_id": 21, "review_status": "approved", "score_granted": 15}
+    assert resp.json()["review_status"] == "approved"
+    assert resp.json()["score_granted"] == 15
+    assert resp.json()["queued"] == {"preview": False, "chapter_summaries": True}
     assert pool.jobs == [("backfill_chapter_summaries", 5)]
     audit = next(o for o in session.added if isinstance(o, AuditLog))
     assert audit.action == "review_direct_verdict"
@@ -1381,7 +1592,7 @@ def test_list_reports_with_target_summaries():
         FakeResult(rows=reports),
         FakeResult(rows=[(21, "资源标题")]),
         FakeResult(rows=[(7, "帖子标题")]),
-        FakeResult(rows=[(31, "评论内容")]),
+        FakeResult(rows=[(31, "评论内容", 7)]),
         FakeResult(rows=[(9, "用户9")]),
         FakeResult(rows=[make_user(50, nickname="处理人")]),
     ])
@@ -1391,6 +1602,8 @@ def test_list_reports_with_target_summaries():
     by_type = {i["target_type"]: i for i in body["items"]}
     assert by_type["resource"]["target_summary"] == "资源标题"
     assert by_type["comment"]["target_summary"] == "评论内容"
+    assert by_type["comment"]["target_url"] == "/posts/7#comment-31"
+    assert by_type["resource"]["target_url"] == "/resources/21"
     assert by_type["user"]["handler"] == {"id": 50, "nickname": "处理人"}
     assert by_type["post"]["handler"] is None
 
@@ -1435,7 +1648,8 @@ def test_handle_report_transitions():
 
 
 def test_admin_dashboard_aggregates():
-    day = datetime(2026, 9, 29, tzinfo=UTC)
+    # 趋势窗口为「近 7 天」，fixture 日期须相对今天取值，避免随墙钟漂移失效
+    day = datetime.now(UTC) - timedelta(days=1)
     session = FakeSession(results=[
         FakeResult(scalar=10),                    # users_total
         FakeResult(scalar=2),                     # new_today
@@ -1486,7 +1700,7 @@ def test_create_post_experience_enqueue_failure_compensates(monkeypatch):
     with http_client(session, USER) as client:
         resp = client.post(
             "/api/posts/",
-            json={"board": "experience", "title": "t", "content": "c"},
+            json={"board": "experience", "title": "t", "content": "## 背景\nc"},
         )
     assert resp.status_code == 500
     assert "AI 摘要任务入队失败" in resp.json()["detail"]
@@ -1651,3 +1865,132 @@ def test_get_post_tolerates_redis_failure(monkeypatch):
         resp = client.get("/api/posts/8")
     assert resp.status_code == 200
     assert resp.json()["ai_summary_status"] == "none"
+
+
+# ---------------------------------------------------------------------------
+# v1.4：停用公共课程的公共内容不可见
+# ---------------------------------------------------------------------------
+
+
+class _VisibilitySession(FakeSession):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.statements = []
+
+    async def execute(self, statement, *args, **kwargs):
+        self.statements.append(str(statement))
+        return await super().execute(statement, *args, **kwargs)
+
+
+def test_search_resources_only_include_public_active_courses():
+    resource = make_resource()
+    session = _VisibilitySession(results=[
+        FakeResult(scalar=1),
+        FakeResult(rows=[(resource, "操作系统")]),
+    ])
+    with http_client(session, USER) as client:
+        resp = client.get("/api/search", params={"q": "操作系统", "type": "resource"})
+    assert resp.status_code == 200
+    assert resp.json()["resources"]["total"] == 1
+    assert len(session.statements) == 2
+    for statement in session.statements:
+        assert "courses.scope = " in statement
+        assert "courses.status = " in statement
+
+
+def test_vote_resource_requires_active_course_except_admin():
+    resource = make_resource()
+    gets = {(Resource, 21): resource, (Course, 5): make_course(status="disabled")}
+    with http_client(FakeSession(gets=gets), USER) as client:
+        resp = client.post(
+            "/api/votes",
+            json={"target_type": "resource", "target_id": 21, "value": 1},
+        )
+    assert resp.status_code == 404
+
+    gets[(Course, 5)] = make_course()
+    session = FakeSession(gets=gets, results=[
+        FakeResult(scalar=None),
+        FakeResult(scalar=1),
+    ])
+    with http_client(session, USER) as client:
+        resp = client.post(
+            "/api/votes",
+            json={"target_type": "resource", "target_id": 21, "value": 1},
+        )
+    assert resp.status_code == 200
+
+    gets[(Course, 5)] = make_course(status="disabled")
+    session = FakeSession(gets=gets, results=[
+        FakeResult(scalar=None),
+        FakeResult(scalar=1),
+    ])
+    with http_client(session, ADMIN) as client:
+        resp = client.post(
+            "/api/votes",
+            json={"target_type": "resource", "target_id": 21, "value": 1},
+        )
+    assert resp.status_code == 200
+
+
+def test_favorite_resource_visibility_and_active_filter():
+    resource = make_resource()
+    gets = {(Resource, 21): resource, (Course, 5): make_course(status="disabled")}
+    with http_client(FakeSession(gets=gets), USER) as client:
+        resp = client.post(
+            "/api/favorites",
+            json={"target_type": "resource", "target_id": 21},
+        )
+    assert resp.status_code == 404
+
+    session = _VisibilitySession(results=[FakeResult(scalar=0), FakeResult(rows=[])])
+    with http_client(session, USER) as client:
+        resp = client.get("/api/favorites", params={"target_type": "resource"})
+    assert resp.status_code == 200
+    assert resp.json() == {"total": 0, "items": []}
+    for statement in session.statements:
+        assert "courses.scope = " in statement
+        assert "courses.status = " in statement
+
+    favorite = SimpleNamespace(target_type="resource", target_id=21, created_at=NOW)
+    session = FakeSession(results=[
+        FakeResult(scalar=1),
+        FakeResult(rows=[favorite]),
+        FakeResult(rows=[(resource, "操作系统")]),
+    ])
+    with http_client(session, ADMIN) as client:
+        resp = client.get("/api/favorites", params={"target_type": "resource"})
+    assert resp.status_code == 200
+    assert resp.json()["total"] == 1
+    assert resp.json()["items"][0]["target"]["title"] == "操作系统笔记"
+
+
+def test_report_resource_requires_active_course_except_admin():
+    resource = make_resource()
+    gets = {(Resource, 21): resource, (Course, 5): make_course(status="disabled")}
+    payload = {"target_type": "resource", "target_id": 21, "reason": "内容有误"}
+    with http_client(FakeSession(gets=gets), USER) as client:
+        assert client.post("/api/reports", json=payload).status_code == 404
+
+    session = FakeSession(gets=gets, results=[FakeResult(rows=[])])
+    with http_client(session, ADMIN) as client:
+        resp = client.post("/api/reports", json=payload)
+    assert resp.status_code == 201
+    assert resp.json()["created"] is True
+
+
+def test_public_document_chunks_require_active_course_except_admin():
+    public_doc = make_doc(12, owner_id=9, scope="public")
+    gets = {
+        (Document, 12): public_doc,
+        (Course, 5): make_course(status="disabled"),
+    }
+    with http_client(FakeSession(gets=gets), USER) as client:
+        assert client.get("/api/documents/12/chunks").status_code == 404
+
+    chunk = make_chunk(document_id=12)
+    session = FakeSession(gets=gets, results=[FakeResult(rows=[(chunk, None)])])
+    with http_client(session, ADMIN) as client:
+        resp = client.get("/api/documents/12/chunks")
+    assert resp.status_code == 200
+    assert resp.json()["items"][0]["content"] == "进程与线程的区别"

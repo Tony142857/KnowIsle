@@ -1,141 +1,147 @@
 {% extends "base.html" %}
 {% from "_precheck.html" import precheck_panel %}
+{% from "_icons.html" import icon %}
+{% from "_illustrations.html" import illo %}
+{% from "_page_header.html" import page_header %}
 {% block title %}协审工作台 · 知屿 KnowIsle{% endblock %}
 
 {% block head %}
-{# 页面脚本须在 Alpine（defer）启动前执行：head 块内同步加载，勿加 defer #}
 <script src="/static/js/pages/review.js"></script>
 {% endblock %}
 
 {% block content %}
-<div class="mb-6 animate-fade-up">
-  <h1 class="text-2xl font-bold text-slate-800">协审工作台</h1>
-  <p class="mt-1 text-sm text-slate-400">公共库投稿的协审任务：查看预检结果与在线预览后提交你的意见</p>
-</div>
+{{ page_header('协审工作台',
+               subtitle='公共库投稿的协审任务：查看预检结果与在线预览后提交你的意见',
+               icon='clipboard',
+               eyebrow='协作治理 · 质量把关') }}
 
-<div class="flex flex-col lg:flex-row gap-6">
-  {# 任务队列（服务端 query 参数 ?task= 选中） #}
-  <aside class="lg:w-72 shrink-0">
-    <div class="rounded-card border border-slate-200 bg-white shadow-card">
-      <h2 class="border-b border-slate-100 px-4 py-3 text-sm font-semibold text-slate-700">
-        待审任务 <span class="text-xs font-normal text-slate-400">{{ tasks|length }} 条</span>
-      </h2>
+<div class="flex flex-col gap-6 lg:flex-row">
+  {# 任务队列（服务端 query 参数 ?task= 选中）；链接带 id 供裁决成功后局部移除 #}
+  <aside class="shrink-0 lg:w-72">
+    <div class="glass-card overflow-hidden lg:sticky lg:top-20">
+      <div class="flex items-center justify-between border-b border-default px-4 py-3.5">
+        <h2 class="font-display text-sm font-semibold text-primary">待审任务</h2>
+        <span id="review-queue-count" class="badge badge-slate tabular-nums">{{ tasks|length }} 条</span>
+      </div>
       {% if tasks %}
-      <ul class="divide-y divide-slate-100">
+      <ul data-lenis-prevent class="max-h-[65vh] divide-y divide-default overflow-y-auto">
         {% for t in tasks %}
         <li>
-          <a href="/review?task={{ t.task_id }}"
+          <a href="/review?task={{ t.task_id }}" id="task-link-{{ t.task_id }}"
              class="block px-4 py-3 transition-colors
-                    {{ 'bg-brand-50 ring-1 ring-inset ring-brand-200' if selected and selected.task_id == t.task_id else 'hover:bg-slate-50' }}">
-            <p class="truncate text-sm font-medium text-slate-700">{{ t.resource.title }}</p>
-            <p class="mt-0.5 flex items-center justify-between text-xs text-slate-400">
+                    {{ 'border-l-2 border-brand-border bg-brand-soft' if selected and selected.task_id == t.task_id else 'hover:bg-surface-inset' }}">
+            <p class="truncate text-sm font-medium text-primary">{{ t.resource.title }}</p>
+            <p class="mt-1 flex items-center justify-between gap-2 text-xs text-muted">
               <span class="truncate">{{ t.resource.course_name }}</span>
-              <span class="shrink-0">{{ t.created_at.strftime('%m-%d %H:%M') }}</span>
+              <span class="shrink-0" x-data
+                    x-init="$el.textContent = ZY.relTime('{{ t.created_at.isoformat() }}')"
+                    title="{{ t.created_at.strftime('%Y-%m-%d %H:%M') }}">{{ t.created_at.strftime('%m-%d %H:%M') }}</span>
             </p>
           </a>
         </li>
         {% endfor %}
       </ul>
       {% else %}
-      <p class="px-4 py-8 text-center text-xs text-slate-400">暂无待审任务</p>
+      <p class="px-4 py-8 text-center text-xs text-muted">暂无待审任务</p>
       {% endif %}
     </div>
   </aside>
 
   {# 任务详情 #}
-  <section class="flex-1 min-w-0">
+  <section class="min-w-0 flex-1">
     {% if not selected %}
-    <div class="rounded-card border border-dashed border-slate-300 bg-white py-16 text-center">
-      <svg class="mx-auto h-12 w-12 text-slate-300" fill="none" stroke="currentColor" stroke-width="1.5"
-           viewBox="0 0 24 24" aria-hidden="true">
-        <path stroke-linecap="round" stroke-linejoin="round"
-              d="M9 12h6m-6 4h4M7 3h10a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/>
-      </svg>
+    <div class="empty-state glass-card py-14 animate-fade-up">
+      {{ illo('inbox', 'mx-auto w-16 h-16 sm:w-20 sm:h-20') }}
       {% if tasks %}
-      <p class="mt-4 text-slate-600">从左侧选择一条任务开始协审</p>
+      <p class="mt-4 text-base font-semibold text-primary">从左侧选择一条任务开始协审</p>
+      <a href="/review?task={{ tasks[0].task_id }}" class="btn btn-primary mt-5">开始协审第一条</a>
       {% else %}
-      <p class="mt-4 text-slate-600">你的协审队列是空的</p>
-      <p class="mt-1 text-sm text-slate-400">有新的投稿指派给你时会出现在这里。</p>
+      <p class="mt-4 text-base font-semibold text-primary">你的协审队列是空的</p>
+      <p class="mt-1.5 text-sm text-muted">有新的投稿指派给你时会出现在这里。</p>
+      <a href="/majors" class="btn btn-secondary mt-5">去课程空间逛逛</a>
       {% endif %}
     </div>
     {% else %}
-    <div x-data="coVerdict({{ selected.task_id }})">
+    <div x-data='coVerdict({{ selected.task_id }}, {{ selected.preview_url|tojson }})' class="space-y-4">
       {# 资源信息 #}
-      <div class="rounded-card border border-slate-200 bg-white p-4 shadow-card">
-        <div class="flex flex-wrap items-center gap-3">
-          <h2 class="text-lg font-semibold text-slate-800">{{ selected.resource.title }}</h2>
-          <span class="rounded bg-slate-100 px-2 py-0.5 text-xs text-slate-500">
+      <div class="glass-card p-5 animate-fade-up">
+        <div class="flex flex-wrap items-center gap-2.5">
+          <h2 class="font-display text-lg font-semibold text-primary">{{ selected.resource.title }}</h2>
+          <span class="badge badge-slate">
             {{ {'pdf_textbook': 'PDF 教材', 'ppt': 'PPT', 'word': 'Word', 'markdown': 'Markdown'}.get(selected.doc.file_type, selected.doc.file_type) }}
           </span>
         </div>
-        <p class="mt-1 text-sm text-slate-500">
-          投稿到 <a href="/courses/{{ selected.resource.course_id }}" class="text-sky-600 hover:underline">{{ selected.course_name }}</a>
+        <p class="mt-1.5 text-sm text-muted">
+          投稿到 <a href="/courses/{{ selected.resource.course_id }}" class="font-medium text-brand-text hover:underline">{{ selected.course_name }}</a>
           {% if selected.chapter_title %} · {{ selected.chapter_title }}{% endif %}
-          · {{ selected.created_at.strftime('%Y-%m-%d %H:%M') }} 投稿
+          · <span x-data x-init="$el.textContent = ZY.relTime('{{ selected.created_at.isoformat() }}')"
+                  title="{{ selected.created_at.strftime('%Y-%m-%d %H:%M') }}">{{ selected.created_at.strftime('%Y-%m-%d %H:%M') }}</span> 投稿
         </p>
         {% if selected.resource.description %}
-        <p class="mt-2 whitespace-pre-wrap text-sm text-slate-600">{{ selected.resource.description }}</p>
+        <p class="mt-2.5 whitespace-pre-wrap text-sm leading-6 text-secondary">{{ selected.resource.description }}</p>
         {% endif %}
-        <p class="mt-2 text-xs text-slate-400">源文件：{{ selected.doc.file_name }}</p>
+        <p class="mt-2.5 text-xs text-muted">源文件：<span class="font-mono">{{ selected.doc.file_name }}</span></p>
       </div>
 
       {# 预检结果 #}
-      <div class="mt-4">{{ precheck_panel(selected.precheck) }}</div>
+      <div>{{ precheck_panel(selected.precheck) }}</div>
 
-      {# 已有协审意见（时间线样式：左侧竖线 + 裁决色圆点） #}
+      {# 已有协审意见（时间线样式：左侧竖线 + 双主题 .timeline-dot-*） #}
       {% if selected.records %}
-      <div class="mt-4 rounded-card border border-slate-200 bg-white p-4 shadow-card">
-        <h3 class="text-sm font-semibold text-slate-700">已提交意见</h3>
-        <ol class="mt-3 space-y-3 border-l-2 border-slate-100 pl-4">
+      <div class="glass-card p-5">
+        <h3 class="font-display text-sm font-semibold text-primary">已提交意见</h3>
+        <ol class="mt-3.5 space-y-3 border-l-2 border-default pl-4">
           {% for r in selected.records %}
-          <li class="relative text-xs text-slate-600">
-            <span class="absolute -left-[23px] top-1 h-2.5 w-2.5 rounded-full ring-4 ring-white
-                         {{ 'bg-emerald-500' if r.verdict == 'approve' else 'bg-red-500' }}"
-                  aria-hidden="true"></span>
-            <span class="rounded px-1.5 py-0.5
-                         {{ 'bg-emerald-50 text-emerald-700' if r.verdict == 'approve' else 'bg-red-50 text-red-600' }}">
+          <li class="relative text-xs text-secondary">
+            <span class="absolute -left-[27px] -top-0.5 flex h-5 w-5 items-center justify-center {{ 'timeline-dot-approve' if r.verdict == 'approve' else 'timeline-dot-reject' }}"
+                  aria-hidden="true">
+              {{ icon('check' if r.verdict == 'approve' else 'x', 'w-3 h-3 text-white') }}
+            </span>
+            <span class="badge {{ 'badge-brand' if r.verdict == 'approve' else 'badge-danger' }}">
               {{ '通过' if r.verdict == 'approve' else '驳回' }}
             </span>
-            <span class="ml-1 text-slate-500">{{ r.reviewer }}</span>
-            {% if r.comment %}<span class="ml-1">：{{ r.comment }}</span>{% endif %}
+            <span class="ml-1.5 font-medium text-primary">{{ r.reviewer }}</span>
+            {% if r.comment %}<span class="ml-1 text-secondary">：{{ r.comment }}</span>{% endif %}
           </li>
           {% endfor %}
         </ol>
       </div>
       {% endif %}
 
-      {# 在线预览：word/ppt 转换未完成时后端返回 409 JSON，检测后显示「预览生成中」 #}
-      <div class="mt-4 rounded-card border border-slate-200 bg-white p-4 shadow-card">
-        <h3 class="text-sm font-semibold text-slate-700">在线预览</h3>
-        <div x-show="previewFailed" x-cloak
-             class="mt-3 rounded border border-dashed border-slate-300 py-12 text-center text-sm text-slate-400">
-          预览生成中，请稍后刷新重试
+      {# 在线预览 #}
+      <div class="glass-card p-5">
+        <h3 class="font-display text-sm font-semibold text-primary">在线预览</h3>
+        <div x-show="previewFailed" x-cloak role="status" class="empty-state mt-3 py-12 text-sm">
+          <p x-text="previewMessage"></p>
+          <button type="button" @click="loadPreview()" class="btn btn-secondary mt-3">立即重试</button>
         </div>
-        <iframe x-show="!previewFailed" src="{{ selected.preview_url }}"
-                @load="checkPreview($event)"
-                class="mt-3 h-[36rem] w-full rounded border border-slate-200 bg-slate-50"
-                title="资源预览"></iframe>
+        <div x-show="!previewFailed" class="relative mt-3" :aria-busy="previewLoading">
+          <div x-show="previewLoading" class="skeleton absolute inset-0 z-10 rounded-xl"></div>
+          <template x-if="previewUrl"><iframe :src="previewUrl" @load="checkPreview($event)"
+                  class="h-[36rem] w-full rounded-xl border border-default bg-surface-inset" title="资源预览"></iframe></template>
+        </div>
       </div>
 
-      {# 裁决表单（按钮层级：通过实心 emerald / 驳回实心 red） #}
-      <div class="mt-4 rounded-card border border-slate-200 bg-white p-4 shadow-card">
-        <h3 class="text-sm font-semibold text-slate-700">我的协审意见</h3>
-        <p x-show="error" x-text="error" x-cloak
-           class="mt-2 rounded bg-red-50 px-3 py-2 text-sm text-red-600"></p>
+      {# 裁决表单 #}
+      <div class="glass-card p-5" :aria-busy="loading">
+        <h3 class="font-display text-sm font-semibold text-primary">我的协审意见</h3>
+        <p x-show="error" x-text="error" x-cloak role="alert"
+           class="mt-2.5 rounded-lg border border-danger-border bg-danger-soft px-3.5 py-2 text-sm text-danger"></p>
         <p x-show="result" x-cloak
-           class="mt-2 rounded bg-emerald-50 px-3 py-2 text-sm text-emerald-700">
-          <span x-text="result"></span>（页面即将刷新）
+           class="mt-2.5 rounded-lg border border-brand-border bg-brand-soft px-3.5 py-2 text-sm text-brand-text">
+          <span x-text="result"></span>（即将跳转到下一任务）
         </p>
         <textarea x-model="comment" rows="3" placeholder="审核意见（驳回时必填理由）"
-                  class="mt-3 w-full rounded border border-slate-300 px-3 py-2 text-sm"></textarea>
-        <div class="mt-3 flex gap-2">
-          <button @click="submit('approve')" :disabled="loading"
-                  class="rounded bg-emerald-600 px-4 py-2 text-sm text-white transition-colors hover:bg-emerald-700 disabled:opacity-50">
-            通过
+                  aria-label="审核意见" :disabled="submitted"
+                  class="input-base mt-3"></textarea>
+        <div class="mt-3.5 flex gap-2.5">
+          <button @click="submit('approve')" :disabled="loading || submitted"
+                  class="btn btn-primary" data-magnetic>
+            {{ icon('check', 'w-4 h-4') }}<span>通过</span>
           </button>
-          <button @click="submit('reject')" :disabled="loading"
-                  class="rounded bg-red-600 px-4 py-2 text-sm text-white transition-colors hover:bg-red-700 disabled:opacity-50">
-            驳回
+          <button @click="submit('reject')" :disabled="loading || submitted"
+                  class="btn btn-danger">
+            {{ icon('x', 'w-4 h-4') }}<span>驳回</span>
           </button>
         </div>
       </div>
@@ -143,5 +149,4 @@
     {% endif %}
   </section>
 </div>
-
 {% endblock %}

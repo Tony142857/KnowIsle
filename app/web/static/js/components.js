@@ -1,72 +1,238 @@
-/* 知屿 KnowIsle 跨页复用 Alpine 组件，经 alpine:init 在 Alpine 启动前注册。
+/* 知屿 KnowIsle 跨页复用组件与主题切换器，经 alpine:init 在 Alpine 启动前注册。
  * 依赖 api.js（window.ZY.api），须在 alpine-*.min.js 之前加载（defer 按序执行）。
- *
- * 组件清单与用法（模板内 x-data 直接调用）：
- *
- * 1) voteBox(targetType, targetId, score, myVote, loggedIn) —— 点赞/点踩开关
- *      <div x-data="voteBox('post', {{ post.id }}, {{ vote_score }}, {{ my_vote }},
- *                          {{ 'true' if user else 'false' }})">
- *        <button @click="vote(1)" :disabled="loading" ...>▲ <span x-text="score"></span></button>
- *        <button @click="vote(-1)" :disabled="loading" ...>▼</button>
- *        <span x-show="error" x-text="error" x-cloak></span>
- *      </div>
- *    语义：POST /api/votes，同值取消、异值改值；未登录点击跳 /login。
- *
- * 2) favBox(targetType, targetId, favorited, loggedIn[, countElId]) —— 收藏开关
- *      <span x-data="favBox('resource', {{ resource.id }},
- *                           {{ 'true' if is_favorited else 'false' }},
- *                           {{ 'true' if user else 'false' }}, 'fav-count')">
- *        <button @click="toggle()" :disabled="loading" ...>
- *          <span x-text="favorited ? '★ 已收藏' : '☆ 收藏'"></span>
- *        </button>
- *        <span x-show="error" x-text="error" x-cloak></span>
- *      </span>
- *    语义：POST/DELETE /api/favorites；countElId 可选，传了则同步增减该元素计数。
- *
- * 3) confirmModal([defaults]) —— 确认对话框（替代原生 confirm/prompt 的通用底座）
- *      <div x-data="confirmModal()">
- *        <button @click="ask({message: '确认停用该课程？', onConfirm: () => doDisable()})">停用</button>
- *        <div x-show="open" x-cloak class="fixed inset-0 z-50 ...">
- *          <h2 x-text="title"></h2>
- *          <p x-text="message"></p>
- *          <input x-show="withInput" x-model="input" :placeholder="placeholder">
- *          <button @click="close()">取消</button>
- *          <button @click="confirm()" :disabled="loading" x-text="confirmText"></button>
- *        </div>
- *      </div>
- *    ask(options) 选项：title / message / confirmText / withInput / placeholder /
- *    requireInput（非空才可确认）/ onConfirm(input)（异步函数，resolve 后自动关闭）。
- * 4) ZY.toast(message, type) —— 全局轻提示（v1.0，替代部分 alert/角落报错）
- *      ZY.toast('已收藏') / ZY.toast('操作失败', 'error')；type: success|error|info。
- *      容器在 base.html（#zy-toasts），本文件在 alpine:init 之外直接注册 ZY.toast。
  */
 window.ZY = window.ZY || {};
 (function () {
   'use strict';
   var TOAST_STYLE = {
-    success: 'border-emerald-200 bg-emerald-50 text-emerald-700',
-    error: 'border-red-200 bg-red-50 text-red-700',
-    info: 'border-slate-200 bg-white text-slate-700',
+    success: 'toast-card toast-success',
+    error: 'toast-card toast-error',
+    info: 'toast-card toast-info',
   };
+  var TOAST_ICON = {
+    success: 'M20 6 9 17l-5-5',
+    error: 'M18 6 6 18M6 6l12 12',
+    info: 'M12 8h.01M12 12v4',
+  };
+
+  /* 双主题持久化控制：与 theme-init.js 共用 localStorage['zhiyu:theme'] */
+  window.ZY.theme = {
+    get: function () {
+      return document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
+    },
+    set: function (next) {
+      var theme = next === 'dark' ? 'dark' : 'light';
+      var reduced = window.ZY.motion && window.ZY.motion.reduced && window.ZY.motion.reduced();
+      if (!reduced) {
+        document.documentElement.classList.add('theme-transition');
+        setTimeout(function () {
+          document.documentElement.classList.remove('theme-transition');
+        }, 220);
+      }
+      document.documentElement.dataset.theme = theme;
+      try { localStorage.setItem('zhiyu:theme', theme); } catch (e) { /* 忽略不可写存储 */ }
+      window.dispatchEvent(new CustomEvent('zy:theme-change', {detail: {theme: theme}}));
+      return theme;
+    },
+    toggle: function () {
+      return this.set(this.get() === 'dark' ? 'light' : 'dark');
+    },
+  };
+
   window.ZY.toast = function (message, type) {
     type = TOAST_STYLE[type] ? type : 'info';
     var host = document.getElementById('zy-toasts');
     if (!host) return;
     var el = document.createElement('div');
-    el.className = 'pointer-events-auto rounded-lg border px-4 py-2.5 text-sm shadow-lift ' +
-      'animate-fade-up transition-opacity duration-300 ' + TOAST_STYLE[type];
-    el.setAttribute('role', 'status');
-    el.textContent = message;
+    el.className = 'pointer-events-auto relative flex items-center gap-2 overflow-hidden px-4 py-2.5 text-sm ' +
+      'animate-fade-up transition-all duration-island ease-island ' + TOAST_STYLE[type];
+    el.setAttribute('role', type === 'error' ? 'alert' : 'status');
+    el.setAttribute('aria-atomic', 'true');
+    var icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    icon.setAttribute('class', 'h-4 w-4 shrink-0');
+    icon.setAttribute('viewBox', '0 0 24 24');
+    icon.setAttribute('fill', 'none');
+    icon.setAttribute('stroke', 'currentColor');
+    icon.setAttribute('stroke-width', '2');
+    icon.setAttribute('aria-hidden', 'true');
+    var path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    path.setAttribute('stroke-linecap', 'round');
+    path.setAttribute('stroke-linejoin', 'round');
+    path.setAttribute('d', TOAST_ICON[type]);
+    icon.appendChild(path);
+    var text = document.createElement('span');
+    text.textContent = message;
+    var close = document.createElement('button');
+    close.type = 'button';
+    close.className = '-mr-2 ml-2 rounded p-1 text-muted hover:text-primary';
+    close.setAttribute('aria-label', '关闭提示');
+    close.textContent = '×';
+    close.addEventListener('click', function () { el.remove(); });
+    el.appendChild(icon);
+    el.appendChild(text);
+    el.appendChild(close);
     host.appendChild(el);
-    setTimeout(function () { el.classList.add('opacity-0'); }, 2600);
-    setTimeout(function () { el.remove(); }, 3000);
+    if (type === 'error') return;
+    var bar = document.createElement('span');
+    bar.className = 'zy-toast-bar';
+    bar.setAttribute('aria-hidden', 'true');
+    el.appendChild(bar);
+    setTimeout(function () {
+      el.classList.remove('animate-fade-up');
+      void el.offsetWidth;
+      el.classList.add('opacity-0', 'translate-x-2', '-translate-y-1', 'scale-95');
+    }, 2600);
+    setTimeout(function () { el.remove(); }, 2900);
+  };
+
+  window.ZY.report = function (targetType, targetId) {
+    window.dispatchEvent(new CustomEvent('zy-report', {
+      detail: {targetType: targetType, targetId: Number(targetId)},
+    }));
+  };
+
+  /* 相对时间（列表页统一口径）：服务端时间戳为带时区 ISO，直接可解析 */
+  window.ZY.relTime = function (iso) {
+    if (!iso) return '';
+    var t = new Date(iso);
+    if (isNaN(t.getTime())) return '';
+    var diff = Date.now() - t.getTime();
+    if (diff < 0) diff = 0;
+    var min = Math.floor(diff / 60000);
+    if (min < 1) return '刚刚';
+    if (min < 60) return min + ' 分钟前';
+    var h = Math.floor(min / 60);
+    if (h < 24) return h + ' 小时前';
+    var d = Math.floor(h / 24);
+    if (d === 1) return '昨天';
+    if (d < 7) return d + ' 天前';
+    return String(iso).slice(0, 10);
+  };
+
+  /* 弹窗可访问性辅助：焦点圈定 + Esc + 焦点还原。 */
+  window.ZY.bindModalA11y = function (el, opts) {
+    opts = opts || {};
+    var isOpen = opts.isOpen || function () { return true; };
+    var onEscape = opts.onEscape || null;
+    var prevFocus = null;
+    var open = false;
+    var FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), ' +
+      'select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+    function focusables() {
+      return Array.prototype.filter.call(el.querySelectorAll(FOCUSABLE), function (node) {
+        return node.offsetParent !== null || node === document.activeElement;
+      });
+    }
+    function onKeydown(e) {
+      if (!open) return;
+      if (e.key === 'Escape') {
+        if (onEscape) { e.preventDefault(); onEscape(); }
+        return;
+      }
+      if (e.key !== 'Tab') return;
+      var list = focusables();
+      if (!list.length) return;
+      var first = list[0];
+      var last = list[list.length - 1];
+      if (e.shiftKey && (document.activeElement === first || !el.contains(document.activeElement))) {
+        e.preventDefault(); last.focus();
+      } else if (!e.shiftKey && (document.activeElement === last || !el.contains(document.activeElement))) {
+        e.preventDefault(); first.focus();
+      }
+    }
+    return {
+      sync: function () {
+        var nowOpen = !!isOpen();
+        if (nowOpen === open) return;
+        open = nowOpen;
+        if (open) {
+          prevFocus = document.activeElement;
+          if (window.ZY.motion) {
+            if (window.ZY.motion.stopScroll) window.ZY.motion.stopScroll();
+            ZY.motion.enter(el.querySelector('.modal-panel, .cmd-palette') || el);
+          }
+          document.addEventListener('keydown', onKeydown);
+          setTimeout(function () {
+            var input = el.querySelector('input:not([disabled])');
+            var list = focusables();
+            var target = (input && input.offsetParent !== null) ? input : list[0];
+            if (target) target.focus();
+          }, 0);
+        } else {
+          document.removeEventListener('keydown', onKeydown);
+          if (window.ZY.motion && window.ZY.motion.startScroll) {
+            window.ZY.motion.startScroll();
+          }
+          if (prevFocus && prevFocus.focus) prevFocus.focus();
+          prevFocus = null;
+        }
+      },
+    };
   };
 })();
 
 document.addEventListener('alpine:init', function () {
   'use strict';
 
-  // 点赞 / 点踩开关（提取自 post_detail.html 投票逻辑，行为等价）
+  Alpine.data('themeSwitcher', function () {
+    return {
+      theme: ZY.theme.get(),
+      init() {
+        var self = this;
+        window.addEventListener('zy:theme-change', function (e) {
+          self.theme = (e.detail && e.detail.theme) || ZY.theme.get();
+        });
+      },
+      toggle() {
+        this.theme = ZY.theme.toggle();
+      },
+    };
+  });
+
+  Alpine.data('navDropdown', function (placement) {
+    return {
+      open: false,
+      _cleanupFloat: null,
+      init() {
+        var self = this;
+        this.$watch('open', function (isOpen) {
+          if (self._cleanupFloat) {
+            self._cleanupFloat();
+            self._cleanupFloat = null;
+          }
+          if (isOpen && window.ZY && window.ZY.fx && window.ZY.fx.positionDropdown &&
+              self.$refs && self.$refs.trigger && self.$refs.panel) {
+            self.$nextTick(function () {
+              if (!self.open) return;
+              self._cleanupFloat = window.ZY.fx.positionDropdown(
+                self.$refs.trigger,
+                self.$refs.panel,
+                placement || 'bottom-start'
+              );
+            });
+          }
+        });
+      },
+      destroy() {
+        if (this._cleanupFloat) {
+          this._cleanupFloat();
+          this._cleanupFloat = null;
+        }
+      },
+      toggle() { this.open = !this.open; },
+      close() { this.open = false; },
+      openFocusFirst() {
+        this.open = true;
+        var self = this;
+        this.$nextTick(function () {
+          var first = self.$refs && self.$refs.panel && self.$refs.panel.querySelector('a, button');
+          if (first && first.focus) first.focus();
+        });
+      },
+    };
+  });
+
   Alpine.data('voteBox', function (targetType, targetId, score, myVote, loggedIn) {
     return {
       score: score, myVote: myVote, loading: false, error: '',
@@ -84,7 +250,6 @@ document.addEventListener('alpine:init', function () {
     };
   });
 
-  // 收藏开关（合并 post_detail.html 的 postFav 与 resource_detail.html 的 favBox）
   Alpine.data('favBox', function (targetType, targetId, favorited, loggedIn, countElId) {
     return {
       favorited: favorited, loading: false, error: '',
@@ -106,7 +271,70 @@ document.addEventListener('alpine:init', function () {
     };
   });
 
-  // 确认对话框底座：供后续替换原生 confirm/prompt（admin 停用课程、举报处理备注等）
+  Alpine.data('mobileNav', function () {
+    return {
+      mobileOpen: false, _a11y: null,
+      init() {
+        const panel = this.$refs.mobilePanel;
+        if (!panel) return;
+        this._a11y = ZY.bindModalA11y(panel, {
+          isOpen: () => this.mobileOpen,
+          onEscape: () => this.close(),
+        });
+        this.$watch('mobileOpen', () => this._a11y.sync());
+      },
+      toggle() { this.mobileOpen = !this.mobileOpen; },
+      close() { if (this.mobileOpen) this.mobileOpen = false; },
+    };
+  });
+
+  Alpine.data('reportModal', function () {
+    return {
+      open: false, loading: false, reason: '', error: '',
+      targetType: '', targetId: null, _a11y: null,
+      init() {
+        this._a11y = ZY.bindModalA11y(this.$root, {
+          isOpen: () => this.open,
+          onEscape: () => this.close(),
+        });
+        this.$watch('open', () => this._a11y.sync());
+      },
+      ask(detail) {
+        if (!detail || !detail.targetType || !detail.targetId) return;
+        this.targetType = detail.targetType;
+        this.targetId = Number(detail.targetId);
+        this.reason = '';
+        this.error = '';
+        this.open = true;
+      },
+      close() {
+        if (!this.loading) this.open = false;
+      },
+      async submit() {
+        const reason = this.reason.trim();
+        if (!reason) { this.error = '请填写举报理由'; return; }
+        this.loading = true;
+        this.error = '';
+        ZY.setBusy(this, true);
+        try {
+          const data = await ZY.api.post('/api/reports', {
+            target_type: this.targetType,
+            target_id: this.targetId,
+            reason: reason,
+          });
+          this.open = false;
+          ZY.toast(data.created === false ? '你已举报过该内容，无需重复提交' : '举报已提交，感谢共同维护社区',
+            data.created === false ? 'info' : 'success');
+        } catch (e) {
+          this.error = e.message || '举报提交失败，请重试';
+        } finally {
+          this.loading = false;
+          ZY.setBusy(this, false);
+        }
+      },
+    };
+  });
+
   Alpine.data('confirmModal', function (defaults) {
     defaults = defaults || {};
     return {
@@ -115,7 +343,17 @@ document.addEventListener('alpine:init', function () {
       message: defaults.message || '',
       confirmText: defaults.confirmText || '确认',
       withInput: false, placeholder: '', requireInput: false,
-      input: '', _onConfirm: null,
+      input: '', _onConfirm: null, _a11y: null,
+      danger: !!defaults.danger,
+
+      init() {
+        var self = this;
+        this._a11y = ZY.bindModalA11y(this.$root, {
+          isOpen: function () { return self.open; },
+          onEscape: function () { self.close(); },
+        });
+        this.$watch('open', function () { self._a11y.sync(); });
+      },
 
       ask(options) {
         options = options || {};
@@ -125,6 +363,7 @@ document.addEventListener('alpine:init', function () {
         this.withInput = !!options.withInput;
         this.placeholder = options.placeholder || '';
         this.requireInput = !!options.requireInput;
+        this.danger = !!options.danger;
         this.input = '';
         this._onConfirm = options.onConfirm || null;
         this.open = true;

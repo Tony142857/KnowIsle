@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" role="img" aria-label="暖沙晨曦屿">
+  <defs>
+    <linearGradient id="i3-bg" x1="10" y1="6" x2="88" y2="90" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#fffaf0"/>
+      <stop offset="100%" stop-color="#fde6b8"/>
+    </linearGradient>
+    <linearGradient id="i3-a" x1="18" y1="42" x2="66" y2="74" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#f59e0b" stop-opacity="0.88"/>
+      <stop offset="100%" stop-color="#b45309" stop-opacity="0.92"/>
+    </linearGradient>
+    <linearGradient id="i3-b" x1="34" y1="48" x2="80" y2="76" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.92"/>
+      <stop offset="100%" stop-color="#fef3c7" stop-opacity="0.76"/>
+    </linearGradient>
+  </defs>
+  <rect width="96" height="96" rx="28" fill="url(#i3-bg)"/>
+  <circle cx="30" cy="27" r="13" fill="#f59e0b" fill-opacity="0.2"/>
+  <circle cx="30" cy="27" r="7" fill="#f59e0b"/>
+  <path d="M16 67C22 48 38 40 58 42C63 42.5 66 46 64 52C60 64 45 71 25 71C19 71 15.2 69.5 16 67Z" fill="url(#i3-a)"/>
+  <path d="M35 70C40 56 54 48 73 49C78 49.4 80 53 78 58C74 68 60 74 42 74C36.8 74 34.4 72.4 35 70Z" fill="url(#i3-b)" stroke="#ffffff" stroke-opacity="0.9" stroke-width="1.5"/>
+  <path d="M20 79C34 75 48 75 62 79C68 80.5 74 80 79 78" fill="none" stroke="#c27803" stroke-opacity="0.45" stroke-width="3" stroke-linecap="round"/>
+</svg>

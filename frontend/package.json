@@ -1,0 +1,26 @@
+{
+  "name": "knowisle-frontend",
+  "version": "1.6.0",
+  "private": true,
+  "scripts": {
+    "build:css": "postcss src/styles/app.css -o ../app/web/static/dist/app.css",
+    "build:fx": "node scripts/bundle-motion.mjs",
+    "build": "npm run build:css && npm run build:fx",
+    "extract:icons": "node scripts/extract-lucide.mjs"
+  },
+  "devDependencies": {
+    "@floating-ui/dom": "1.6.13",
+    "@fontsource/outfit": "5.2.5",
+    "autoprefixer": "10.4.20",
+    "canvas-confetti": "1.9.3",
+    "cssnano": "7.0.6",
+    "esbuild": "0.25.0",
+    "gsap": "3.12.7",
+    "lenis": "1.1.20",
+    "lucide": "0.475.0",
+    "postcss": "8.4.49",
+    "postcss-cli": "11.0.0",
+    "postcss-import": "16.1.0",
+    "tailwindcss": "3.4.17"
+  }
+}

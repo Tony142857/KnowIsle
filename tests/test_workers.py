@@ -55,6 +55,7 @@ from .fakestack import (
     make_resource,
     make_task,
     make_user,
+    recording_async,
     session_local,
 )
 
@@ -88,7 +89,7 @@ def _patch_parse_pipeline(monkeypatch, session, blocks=None, chunks=None):
     monkeypatch.setattr(parse_worker, "get_embedding", FakeEmbedding)
     monkeypatch.setattr(parse_worker, "get_vector_store", lambda: vector_store)
     monkeypatch.setattr(parse_worker, "invalidate_bm25",
-                        lambda *args: invalidated.append(args))
+                        recording_async(invalidated))
     return store, vector_store, invalidated
 
 
@@ -98,13 +99,15 @@ def _patch_parse_pipeline(monkeypatch, session, blocks=None, chunks=None):
 
 
 def test_build_chunk_meta_sentinels():
-    # chapter_id/page_num 可空字段用 -1 哨兵；有值时透传
+    # chapter_id/page_num 可空字段用 -1 哨兵；有值时透传；v1.3 增补 scope/索引版本/模型
     doc = _doc()
     meta = build_chunk_meta(doc, {"chunk_id": "c1", "chapter_id": None, "page_num": None})
     assert meta == {
         "chunk_id": "c1", "document_id": 5, "course_id": 5, "owner_id": 1,
-        "chapter_id": -1, "page_num": -1, "file_type": "pdf_textbook",
+        "scope": doc.scope, "chapter_id": -1, "page_num": -1, "file_type": "pdf_textbook",
+        "index_version": "rag-structure-v2", "embedding_model": meta["embedding_model"],
     }
+    assert meta["embedding_model"]
     meta = build_chunk_meta(doc, {"chunk_id": "c2", "chapter_id": 10, "page_num": 7})
     assert meta["chapter_id"] == 10 and meta["page_num"] == 7
 
@@ -352,11 +355,33 @@ async def test_ai_answer_success(monkeypatch):
     _patch_ai_answer(monkeypatch, session, redis, FakeLLM("AI 答案"), hits=hits)
     await ai_answer_worker.generate_ai_first_answer({}, 7)
     assert post.ai_first_answer == "AI 答案"
+    assert post.ai_citation_chunk_ids == []
     assert key not in redis.kv
     notifications = [o for o in session.added if isinstance(o, Notification)]
     assert len(notifications) == 1
     assert notifications[0].type == "ai_answer" and notifications[0].user_id == 9
     assert session.commits == 1
+
+
+async def test_ai_answer_persists_only_current_legal_citations(monkeypatch):
+    redis = FakeRedis()
+    post = make_post(7, author_id=9, board="qa")
+    session = FakeSession(gets={(Post, 7): post, (User, 9): make_user(9)})
+    hits = [{"chunk": SimpleNamespace(chunk_id="pub_d1_00001", content="参考资料")}]
+    answer = "有效 [pub_d1_00001]，幻觉 [pub_d9_99999]。"
+    _patch_ai_answer(monkeypatch, session, redis, FakeLLM(answer), hits=hits)
+    await ai_answer_worker.generate_ai_first_answer({}, 7)
+    assert post.ai_citation_chunk_ids == ["pub_d1_00001"]
+
+
+async def test_ai_answer_no_hits_refuses_without_calling_llm(monkeypatch):
+    redis = FakeRedis()
+    post = make_post(7, author_id=9, board="qa")
+    session = FakeSession(gets={(Post, 7): post, (User, 9): make_user(9)})
+    _patch_ai_answer(monkeypatch, session, redis, FakeLLM(fail=True), hits=[])
+    await ai_answer_worker.generate_ai_first_answer({}, 7)
+    assert "未检索到" in post.ai_first_answer
+    assert post.ai_citation_chunk_ids == []
 
 
 async def test_ai_answer_failure_retry_then_failed_state(monkeypatch):
@@ -371,6 +396,40 @@ async def test_ai_answer_failure_retry_then_failed_state(monkeypatch):
     # 末次重试：置 Redis failed 状态后吞掉异常（交 arq 终结，不再重试）
     await ai_answer_worker.generate_ai_first_answer({"job_try": 3}, 7)
     assert redis.kv[key] == "failed"
+
+
+async def test_ai_answer_permanent_error_no_retry(monkeypatch):
+    """§20.5 B3：课程被禁用/删除（retrieve 抛 HTTPException 404）属永久性错误，
+    首次执行即置 Redis failed 早退，不占 ARQ 重试。"""
+    redis = FakeRedis()
+    key = ai_answer_worker.ai_answer_key(7)
+    redis.kv[key] = "pending"
+    post = make_post(7, author_id=9, board="qa")
+    session = FakeSession(gets={(Post, 7): post, (User, 9): make_user(9)})
+    _patch_ai_answer(monkeypatch, session, redis, FakeLLM())
+
+    async def _retrieve_404(*_args):
+        raise HTTPException(status_code=404, detail="Not Found")
+
+    monkeypatch.setattr(ai_answer_worker, "retrieve", _retrieve_404)
+    # job_try=1 也不重试：不抛异常，直接置 failed
+    await ai_answer_worker.generate_ai_first_answer({"job_try": 1}, 7)
+    assert redis.kv[key] == "failed"
+    assert session.rollbacks == 1 and session.commits == 0
+    assert post.ai_first_answer is None
+
+
+async def test_ai_answer_missing_author_marks_failed(monkeypatch):
+    """§20.5 B3：作者账号不存在（永久性）→ 置 failed 早退，不重试、不建通知。"""
+    redis = FakeRedis()
+    key = ai_answer_worker.ai_answer_key(7)
+    redis.kv[key] = "pending"
+    post = make_post(7, author_id=9, board="qa")
+    session = FakeSession(gets={(Post, 7): post})  # 无 (User, 9)
+    _patch_ai_answer(monkeypatch, session, redis, FakeLLM())
+    await ai_answer_worker.generate_ai_first_answer({"job_try": 1}, 7)
+    assert redis.kv[key] == "failed"
+    assert session.commits == 0
 
 
 def _patch_exp_summary(monkeypatch, session, redis, llm):
@@ -440,6 +499,23 @@ async def test_settle_rebuilds_major_and_course_boards(monkeypatch):
     assert redis.zsets["rank:major:3"] == {"7": 60, "8": 50}
     assert redis.zsets["rank:course:5"] == {"7": 30}  # 0 分成员被过滤
     assert redis.zsets["rank:course:6"] == {"9": 10}
+
+
+async def test_settle_removes_stale_and_empty_leaderboard_keys(monkeypatch):
+    session = FakeSession(results=[FakeResult(rows=[(3, 7, 60)])])
+    monkeypatch.setattr(settle_worker, "SessionLocal", session_local(session))
+    monkeypatch.setattr(settle_worker, "compute_course_scores", async_value({5: {7: 0}}))
+    redis = FakeRedis()
+    redis.zsets.update({
+        "rank:major:3": {"7": 60},
+        "rank:major:99": {"9": 100},
+        "rank:course:5": {"7": 20},
+        "rank:course:99": {"9": 100},
+    })
+    monkeypatch.setattr(settle_worker, "get_redis", lambda: redis)
+    summary = await settle_scores({})
+    assert summary == {"majors": 1, "courses": 0}
+    assert set(redis.zsets) == {"rank:major:3"}
 
 
 async def test_settle_tolerates_single_key_failure(monkeypatch):
@@ -577,6 +653,29 @@ async def test_timeout_scan_escalates_when_no_reviewer(monkeypatch):
     assert notifications[0].type == "review_escalate" and notifications[0].user_id == 50
 
 
+async def test_timeout_scan_escalates_when_no_new_reviewer_but_voted(monkeypatch):
+    """已有 1 票但找不到新协审员：直送终审，避免任务永久停在 co_review。"""
+    task = make_task(assignee_ids=[3, 4], created_at=datetime(2026, 9, 1, tzinfo=UTC))
+    resource = make_resource()
+    admin = make_user(50, role="admin")
+    session = FakeSession(
+        gets={(Resource, 21): resource},
+        results=[
+            FakeResult(rows=[task]),
+            FakeResult(rows=[3]),      # 协审员 3 已提交意见，4 超时
+            FakeResult(rows=[admin]),  # 在职管理员
+        ],
+    )
+    _patch_timeout(monkeypatch, session, [])  # 无新协审员可指派
+    result = await review_timeout_scan({})
+    assert result == {"rescanned": 1, "reassigned": 0, "escalated": 1}
+    assert task.stage == "final"
+    assert task.assignee_ids == [3]  # 已提交意见者保留
+    notifications = [o for o in session.added if isinstance(o, Notification)]
+    assert len(notifications) == 1
+    assert notifications[0].type == "review_escalate" and notifications[0].user_id == 50
+
+
 async def test_timeout_scan_skips_fully_voted_task(monkeypatch):
     task = make_task(assignee_ids=[3], created_at=datetime(2026, 9, 1, tzinfo=UTC))
     session = FakeSession(
@@ -623,20 +722,25 @@ async def test_ensure_quota_new_row_bonus_balance_zero(monkeypatch):
     with pytest.raises(HTTPException) as exc_info:
         await quota.check_quota(session, user)
     assert exc_info.value.status_code == 429
-    row = next(o for o in session.added if isinstance(o, AiQuota))
-    assert (row.used, row.daily_limit, row.bonus_balance) == (0, 0, 0)
-    # consume：新建行属性可直接算术，不炸
+    assert not any(isinstance(o, AiQuota) for o in session.added)
+    # consume（§20.5 B1 原子扣减）：锁内复检额度已尽 → 429，不超扣成负余额
     session = FakeSession(results=[FakeResult(scalar=None)])
-    await quota.consume_quota(session, user)
+    with pytest.raises(HTTPException) as exc_info:
+        await quota.consume_quota(session, user)
+    assert exc_info.value.status_code == 429
     row = next(o for o in session.added if isinstance(o, AiQuota))
-    assert row.used == 0 and isinstance(row.bonus_balance, int)
+    assert row.used == 0 and row.bonus_balance == 0
 
 
 async def test_answer_question_citation_mapping_failure_degrades(monkeypatch):
     """引用映射查询抛错（token 已流出）：降级为空 citations，仍收到 done 且 qa_logs 落库。"""
 
     async def _retrieve(*_args):
-        return [], None
+        chunk = SimpleNamespace(
+            chunk_id="pub_d1_00001", content="死锁资料", section="死锁",
+            chapter_id=1, scope="public",
+        )
+        return [{"chunk": chunk, "score": 0.1}], [1]
 
     async def _boom(*_args):
         raise RuntimeError("DB 不可用")

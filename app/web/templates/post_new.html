@@ -1,141 +1,202 @@
 {% extends "base.html" %}
+{% set needs_markdown = true %}
+{% from "_icons.html" import icon %}
+{% from "_page_header.html" import page_header %}
 {% block title %}发帖 · 知屿 KnowIsle{% endblock %}
 {% block head %}
-{# 页面交互外置（CSP）：同步加载，须先于 defer 的 Alpine 启动（x-data 引用全局函数） #}
 <script src="/static/js/pages/post_new.js"></script>
 {% endblock %}
 
 {% block content %}
-<div class="mx-auto max-w-3xl" x-data="postNew('{{ board }}')" x-init="loadCourses()">
-  <div class="mb-6 animate-fade-up">
-    <a href="/boards/{{ board }}" class="text-sm text-sky-600 hover:underline">← {{ board_name }}</a>
-    <h1 class="mt-2 text-2xl font-bold text-slate-800">发帖</h1>
-  </div>
+<div class="mx-auto max-w-3xl" x-data="postNew('{{ board }}', {{ user.id }})">
+  {{ page_header('发布新帖', subtitle='清晰表达问题、沉淀课程经验或发起资料求援', icon='edit', eyebrow='知屿社区 · 创作工坊', back_href='/boards/' ~ board, back_label=board_name, back_id='post-new-back') }}
 
-  <div class="space-y-4 rounded-card border border-slate-200 bg-white p-4 shadow-card sm:p-6">
-    <p x-show="error" x-text="error" x-cloak
-       class="rounded-md bg-red-50 px-3 py-2 text-sm text-red-600"></p>
+  <form @submit.prevent="submit()" :aria-busy="loading" class="glass-card space-y-6 p-5 sm:p-7 animate-fade-up">
+    <p x-show="error" x-text="error" x-cloak role="alert"
+       class="rounded-xl border border-danger-border bg-danger-soft px-4 py-2.5 text-sm text-danger"></p>
 
-    {# 板块选择（§4.2 四板块，v0.7 全部开放）；板块相关的表单区带 x-transition 过渡 #}
-    <div>
-      <label class="block text-xs font-medium text-slate-500">板块</label>
-      <div class="mt-1 flex flex-wrap gap-1 rounded-lg border border-slate-200 p-1 text-sm w-fit">
-        <button @click="switchBoard('qa')" type="button"
-                :class="board === 'qa' ? 'bg-sky-600 text-white font-medium' : 'text-slate-600 hover:bg-slate-100'"
-                class="rounded-md px-4 py-1.5 transition-colors">知屿问答</button>
-        <button @click="switchBoard('discuss')" type="button"
-                :class="board === 'discuss' ? 'bg-sky-600 text-white font-medium' : 'text-slate-600 hover:bg-slate-100'"
-                class="rounded-md px-4 py-1.5 transition-colors">讨论区</button>
-        <button @click="switchBoard('experience')" type="button"
-                :class="board === 'experience' ? 'bg-sky-600 text-white font-medium' : 'text-slate-600 hover:bg-slate-100'"
-                class="rounded-md px-4 py-1.5 transition-colors">经验长廊</button>
-        <button @click="switchBoard('bounty')" type="button"
-                :class="board === 'bounty' ? 'bg-sky-600 text-white font-medium' : 'text-slate-600 hover:bg-slate-100'"
-                class="rounded-md px-4 py-1.5 transition-colors">资料求援</button>
-      </div>
-      <p class="mt-1 text-xs text-slate-400" x-show="board === 'qa'">
-        问答帖发布后将由 AI 助教基于课程资料生成首答（标注"AI 生成，仅供参考"）。
-      </p>
-      <p class="mt-1 text-xs text-slate-400" x-show="board === 'experience'">
-        按「背景 → 时间线 → 经验要点 → 避坑提示」结构化模板填写，发布后自动生成 AI 摘要。
-      </p>
-      <p class="mt-1 text-xs text-slate-400" x-show="board === 'bounty'">
-        发布时托管悬赏贡献分，采纳响应后赏金转给响应者；未采纳不结算。
-      </p>
-    </div>
+    {# 分组一：板块与课程 #}
+    <section class="space-y-4">
+      <h2 class="flex items-center gap-2 font-display text-sm font-semibold text-primary">
+        {{ icon('compass', 'w-4 h-4 text-brand-text') }}
+        <span>板块与关联课程</span>
+      </h2>
 
-    {# 课程（qa 必选，其余选填）与章节（选填） #}
-    <div x-show="board !== 'experience'" x-transition>
-      <label class="block text-xs font-medium text-slate-500">
-        关联课程 <span x-show="board === 'qa'" class="text-red-500">*</span>
-        <span x-show="board === 'discuss' || board === 'bounty'" class="text-slate-400">（选填）</span>
-      </label>
-      <select x-model="courseId" @change="loadChapters()"
-              class="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm
-                     focus:border-sky-500 focus:outline-none">
-        <option value="">请选择课程</option>
-        <template x-for="g in courseGroups" :key="g.major">
-          <optgroup :label="g.major">
-            <template x-for="c in g.items" :key="c.id">
-              <option :value="c.id" x-text="c.name"></option>
-            </template>
-          </optgroup>
-        </template>
-      </select>
-    </div>
-    <div x-show="courseId" x-cloak x-transition>
-      <label class="block text-xs font-medium text-slate-500">关联章节（选填）</label>
-      <select x-model="chapterId"
-              class="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm
-                     focus:border-sky-500 focus:outline-none">
-        <option value="">不指定章节</option>
-        <template x-for="ch in chapters" :key="ch.id">
-          <option :value="ch.id" x-text="ch.label"></option>
-        </template>
-      </select>
-    </div>
-
-    <div>
-      <label class="block text-xs font-medium text-slate-500">标题 <span class="text-red-500">*</span></label>
-      <input type="text" x-model="title" maxlength="128"
-             placeholder="一句话说清楚你的问题、经验主题或求援需求"
-             class="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm
-                    focus:border-sky-500 focus:outline-none">
-    </div>
-
-    {# 经验长廊：结构化模板四栏卡片化（§4.3：背景 → 时间线 → 经验要点 → 避坑提示） #}
-    <div x-show="board === 'experience'" x-cloak x-transition class="space-y-4">
-      <template x-for="sec in experienceSections" :key="sec.key">
-        <div class="rounded-lg border border-slate-200 bg-slate-50/50 p-3">
-          <label class="block text-xs font-medium text-slate-600">
-            <span x-text="sec.label"></span>
-            <span class="text-slate-400" x-text="sec.key === '背景' ? '（必填）' : '（选填）'"></span>
-          </label>
-          <p class="mt-0.5 text-xs text-slate-400" x-text="sec.desc"></p>
-          <textarea x-model="sections[sec.key]" rows="4"
-                    class="mt-2 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm
-                           focus:border-sky-500 focus:outline-none"
-                    :placeholder="sec.placeholder"></textarea>
+      <div>
+        <label class="mb-2 block text-xs font-medium text-muted">选择发布板块</label>
+        <div class="board-seg-group" role="group" aria-label="发布板块">
+          <button @click="switchBoard('qa')" type="button" class="board-seg-btn"
+                  :class="board === 'qa' ? 'board-seg-active' : ''"
+                  :aria-pressed="board === 'qa'">
+            <span class="flex items-center gap-1.5 text-sm font-semibold">{{ icon('question', 'w-4 h-4') }}知屿问答</span>
+            <span class="text-[11px] text-muted">AI 助教先行首答</span>
+          </button>
+          <button @click="switchBoard('discuss')" type="button" class="board-seg-btn"
+                  :class="board === 'discuss' ? 'board-seg-active' : ''"
+                  :aria-pressed="board === 'discuss'">
+            <span class="flex items-center gap-1.5 text-sm font-semibold">{{ icon('message', 'w-4 h-4') }}讨论区</span>
+            <span class="text-[11px] text-muted">课程选修与交流</span>
+          </button>
+          <button @click="switchBoard('experience')" type="button" class="board-seg-btn"
+                  :class="board === 'experience' ? 'board-seg-active' : ''"
+                  :aria-pressed="board === 'experience'">
+            <span class="flex items-center gap-1.5 text-sm font-semibold">{{ icon('award', 'w-4 h-4') }}经验长廊</span>
+            <span class="text-[11px] text-muted">结构化经验沉淀</span>
+          </button>
+          <button @click="switchBoard('bounty')" type="button" class="board-seg-btn"
+                  :class="board === 'bounty' ? 'board-seg-active' : ''"
+                  :aria-pressed="board === 'bounty'">
+            <span class="flex items-center gap-1.5 text-sm font-semibold">{{ icon('gift', 'w-4 h-4') }}资料求援</span>
+            <span class="text-[11px] text-muted">托管贡献分悬赏</span>
+          </button>
         </div>
-      </template>
-    </div>
+        <p class="mt-2 rounded-lg border border-default bg-surface-inset px-3 py-2 text-xs text-secondary" x-show="board === 'qa'">
+          {{ icon('sparkles', 'mr-1 inline w-3.5 h-3.5 text-brand-text') }}问答帖发布后将由 AI 助教基于课程资料生成首答（标注“AI 生成，仅供参考”）。
+        </p>
+        <p class="mt-2 rounded-lg border border-default bg-surface-inset px-3 py-2 text-xs text-secondary" x-show="board === 'experience'" x-cloak>
+          {{ icon('sparkles', 'mr-1 inline w-3.5 h-3.5 text-brand-text') }}按「背景 → 时间线 → 经验要点 → 避坑提示」结构化模板填写，发布后自动生成 AI 摘要。
+        </p>
+        <p class="mt-2 rounded-lg border border-accent-border bg-accent-soft px-3 py-2 text-xs text-accent-text" x-show="board === 'bounty'" x-cloak>
+          发布时托管悬赏贡献分，采纳响应后赏金自动转给响应者；未采纳不结算。
+        </p>
+      </div>
 
-    {# 其余板块：普通正文 #}
-    <div x-show="board !== 'experience'" x-transition>
-      <label class="block text-xs font-medium text-slate-500">正文 <span class="text-red-500">*</span></label>
-      <textarea x-model="content" rows="10"
-                placeholder="问题的背景、你已尝试的思路、希望得到的帮助…"
-                class="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm
-                       focus:border-sky-500 focus:outline-none"></textarea>
-    </div>
+      {# 课程（qa 必选，其余选填）与章节（选填） #}
+      <div class="grid gap-4 sm:grid-cols-2" x-show="board !== 'experience'" x-transition>
+        <div>
+          <label for="post-course" class="block text-xs font-medium text-muted">
+            关联课程 <span x-show="board === 'qa'" class="text-danger">*</span>
+            <span x-show="board === 'discuss' || board === 'bounty'" class="text-muted">（选填）</span>
+          </label>
+          <select id="post-course" x-model="courseId" @change="loadChapters()" class="input-base mt-1.5 w-full">
+            <option value="">请选择课程</option>
+            <template x-for="g in courseGroups" :key="g.major">
+              <optgroup :label="g.major">
+                <template x-for="c in g.items" :key="c.id">
+                  <option :value="c.id" x-text="c.name"></option>
+                </template>
+              </optgroup>
+            </template>
+          </select>
+          <div x-show="coursesError" x-cloak role="alert" class="mt-1 text-xs text-danger">
+            <span x-text="coursesError"></span><button type="button" @click="loadCourses()" class="ml-2 underline">重试</button>
+          </div>
+        </div>
+        <div x-show="courseId" x-cloak x-transition>
+          <label for="post-chapter" class="block text-xs font-medium text-muted">关联章节（选填）</label>
+          <select id="post-chapter" x-model="chapterId" class="input-base mt-1.5 w-full">
+            <option value="">不指定章节</option>
+            <template x-for="ch in chapters" :key="ch.id">
+              <option :value="ch.id" x-text="ch.label"></option>
+            </template>
+          </select>
+          <div x-show="chaptersError" x-cloak role="alert" class="mt-1 text-xs text-danger">
+            <span x-text="chaptersError"></span><button type="button" @click="loadChapters(true)" class="ml-2 underline">重试</button>
+          </div>
+        </div>
+      </div>
+    </section>
 
-    {# 资料求援：悬赏贡献分（发布时托管） #}
-    <div x-show="board === 'bounty'" x-cloak x-transition>
-      <label class="block text-xs font-medium text-slate-500">
-        悬赏贡献分 <span class="text-red-500">*</span>
-        <span class="text-slate-400">（1~1000，发布时从贡献分中托管）</span>
-      </label>
-      <input type="number" x-model.number="bountyScore" min="1" max="1000" step="1"
-             class="mt-1 w-40 rounded-md border border-slate-300 px-3 py-2 text-sm
-                    focus:border-sky-500 focus:outline-none">
-    </div>
+    {# 分组二：标题与正文 #}
+    <section class="space-y-4 border-t border-default pt-5">
+      <h2 class="flex items-center gap-2 font-display text-sm font-semibold text-primary">
+        {{ icon('file-text', 'w-4 h-4 text-brand-text') }}
+        <span>标题与正文</span>
+      </h2>
 
-    <div>
-      <label class="block text-xs font-medium text-slate-500">标签（选填，逗号分隔，最多 5 个）</label>
-      <input type="text" x-model="tagsInput"
-             :placeholder="board === 'experience' ? '如：保研, 夏令营（经验帖常用：保研/竞赛/实习/选课/转专业）' : '如：期中复习, 习题课'"
-             class="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm
-                    focus:border-sky-500 focus:outline-none">
-    </div>
+      <div>
+        <div class="flex items-center justify-between gap-3">
+          <label for="post-title" class="block text-xs font-medium text-muted">标题 <span class="text-danger">*</span></label>
+          <span class="text-xs text-muted tabular-nums" x-text="title.length + ' / 128'"></span>
+        </div>
+        <input id="post-title" type="text" x-model="title" maxlength="128"
+               placeholder="一句话说清楚你的问题、经验主题或求援需求"
+               class="input-base mt-1.5 w-full">
+      </div>
 
-    <div class="flex justify-end gap-2 border-t border-slate-100 pt-4">
-      <a :href="'/boards/' + board"
-         class="rounded-md border border-slate-300 px-4 py-2 text-sm text-slate-600 transition-colors hover:bg-slate-100">取消</a>
-      <button @click="submit()" :disabled="loading"
-              class="rounded-md bg-sky-600 px-4 py-2 text-sm text-white transition-colors hover:bg-sky-700 disabled:opacity-50">
-        发布
+      <div class="flex flex-wrap items-center gap-2 border-y border-default py-2.5">
+        <div class="glass-pill-track">
+          <button type="button" @click="mode = 'edit'" :aria-pressed="mode === 'edit'"
+                  :class="mode === 'edit' ? 'border-brand-border bg-surface-elevated text-brand-text shadow-card font-semibold' : 'border-transparent text-muted hover:text-primary'"
+                  class="rounded-full border px-3 py-1 text-xs transition-colors">编辑</button>
+          <button type="button" @click="showPreview()" :aria-pressed="mode === 'preview'"
+                  :class="mode === 'preview' ? 'border-brand-border bg-surface-elevated text-brand-text shadow-card font-semibold' : 'border-transparent text-muted hover:text-primary'"
+                  class="rounded-full border px-3 py-1 text-xs transition-colors">Markdown 预览</button>
+        </div>
+        <span class="ml-auto text-xs text-muted tabular-nums" x-text="contentLength + ' 字'"></span>
+        <span x-show="draftMessage" x-text="draftMessage" x-cloak role="status" class="text-xs font-medium text-brand-text"></span>
+      </div>
+
+      {# 经验长廊：结构化模板四栏（去套娃背景块） #}
+      <div x-show="board === 'experience' && mode === 'edit'" x-cloak x-transition class="space-y-3.5">
+        <template x-for="sec in experienceSections" :key="sec.key">
+          <div class="rounded-xl bg-surface-inset p-3.5">
+            <label class="block text-xs font-semibold text-secondary" :for="'post-section-' + sec.key">
+              <span x-text="sec.label"></span>
+              <span class="font-normal text-muted" x-text="sec.key === '背景' ? '（必填）' : '（选填）'"></span>
+            </label>
+            <p class="mt-0.5 text-xs text-muted" x-text="sec.desc"></p>
+            <textarea x-model="sections[sec.key]" rows="4" :id="'post-section-' + sec.key"
+                      class="input-base mt-2 w-full"
+                      :placeholder="sec.placeholder"></textarea>
+          </div>
+        </template>
+      </div>
+
+      {# 其余板块：普通正文 #}
+      <div x-show="board !== 'experience' && mode === 'edit'" x-transition>
+        <label for="post-content" class="block text-xs font-medium text-muted">正文 <span class="text-danger">*</span></label>
+        <p class="mt-1 flex items-center gap-1.5 text-xs text-muted">
+          {{ icon('info', 'w-3.5 h-3.5 shrink-0') }}
+          <span>支持 Markdown、KaTeX 数学公式（<code>$...$</code> / <code>$$...$$</code>）与代码高亮。</span>
+        </p>
+        <textarea id="post-content" x-model="content" rows="10"
+                  placeholder="问题的背景、你已尝试的思路、希望得到的帮助…"
+                  class="input-base mt-2 w-full"></textarea>
+      </div>
+      <div x-show="mode === 'preview'" x-cloak x-transition.opacity.duration.150ms class="min-h-40 rounded-xl bg-surface-inset p-4">
+        <div x-show="contentLength" class="md-body text-sm text-primary" x-html="previewHtml"></div>
+        <p x-show="!contentLength" class="py-10 text-center text-sm text-muted">暂无内容可预览</p>
+      </div>
+    </section>
+
+    {# 分组三：附加设置（悬赏 / 标签） #}
+    <section class="space-y-4 border-t border-default pt-5">
+      <h2 class="flex items-center gap-2 font-display text-sm font-semibold text-primary">
+        {{ icon('sliders', 'w-4 h-4 text-brand-text') }}
+        <span>附加设置</span>
+      </h2>
+
+      {# 资料求援：悬赏贡献分（发布时托管） #}
+      <div x-show="board === 'bounty'" x-cloak x-transition class="rounded-xl border border-accent-border bg-accent-soft p-4">
+        <label class="block text-xs font-semibold text-secondary" for="post-bounty-score">
+          悬赏贡献分 <span class="text-danger">*</span>
+          <span class="font-normal text-muted">（1~1000，发布时从贡献分中托管）</span>
+        </label>
+        <div class="mt-2 flex flex-wrap items-center gap-4">
+          <input id="post-bounty-score" type="number" x-model.number="bountyScore" min="1" max="1000" step="1"
+                 class="input-base w-40 tabular-nums">
+          <p class="text-xs text-muted tabular-nums">
+            当前余额 <span class="font-semibold text-primary" x-text="score === null ? '读取中…' : score + ' 分'"></span>
+            <span x-show="score !== null">，托管后余额 <span class="font-semibold text-brand-text" x-text="Math.max(0, score - (Number(bountyScore) || 0)) + ' 分'"></span></span>
+          </p>
+        </div>
+      </div>
+
+      <div>
+        <label for="post-tags" class="block text-xs font-medium text-muted">标签（选填，逗号分隔，最多 5 个）</label>
+        <input id="post-tags" type="text" x-model="tagsInput"
+               :placeholder="board === 'experience' ? '如：保研, 夏令营（经验帖常用：保研/竞赛/实习/选课/转专业）' : '如：期中复习, 习题课'"
+               class="input-base mt-1.5 w-full">
+      </div>
+    </section>
+
+    <div class="flex justify-end gap-2 border-t border-default pt-5">
+      <a :href="'/boards/' + board" @click.prevent="leave('/boards/' + board)" class="btn btn-ghost">取消</a>
+      <button type="submit" :disabled="loading" class="btn btn-primary" data-magnetic>
+        <span x-text="loading ? '发布中…' : '发布'"></span>
       </button>
     </div>
-  </div>
+  </form>
 </div>
 {% endblock %}

@@ -37,11 +37,12 @@ class FakeScalars:
 
 
 class FakeResult:
-    """模拟 SQLAlchemy Result：rows 供 all/first/one/scalars，scalar 供 scalar_one*。"""
+    """模拟 SQLAlchemy Result：rows 供 all/first/one/scalars，scalar 供 scalar_one*，rowcount 供 delete。"""
 
-    def __init__(self, rows=None, scalar=None):
+    def __init__(self, rows=None, scalar=None, rowcount=0):
         self._rows = list(rows or [])
         self._scalar = scalar
+        self.rowcount = rowcount
 
     def all(self):
         return list(self._rows)
@@ -99,6 +100,23 @@ class FakeSession:
                 self._next_id += 1
                 obj.id = self._next_id
 
+    def begin_nested(self):
+        """SAVEPOINT 替身（§20.5 B1 额度原子扣减用）：异步上下文管理器，无实际操作。"""
+
+        class _Nested:
+            async def __aenter__(self):
+                return self
+
+            async def __aexit__(self, *_exc):
+                return False
+
+        return _Nested()
+
+    def expunge(self, obj):
+        """ORM expunge 替身：记录后丢弃（并发建行回退路径用）。"""
+        if obj in self.added:
+            self.added.remove(obj)
+
     async def flush(self):
         self._assign_ids()
 
@@ -148,6 +166,7 @@ class FakeRedis:
     async def delete(self, *keys):
         for key in keys:
             self.kv.pop(key, None)
+            self.zsets.pop(key, None)
 
     async def mget(self, keys):
         return [self.kv.get(k) for k in keys]
@@ -160,6 +179,7 @@ class FakeRedis:
 
     async def incr(self, key):
         self.counters[key] = self.counters.get(key, 0) + 1
+        self.kv[key] = str(self.counters[key])  # 与真实 Redis 一致：INCR 后 GET 可读
         return self.counters[key]
 
     async def expire(self, key, seconds):
@@ -177,6 +197,13 @@ class FakeRedis:
         zset[member] = zset.get(member, 0) + amount
         return zset[member]
 
+    async def scan_iter(self, match="*"):
+        from fnmatch import fnmatch
+
+        for key in list(self.zsets):
+            if fnmatch(key, match):
+                yield key
+
 
 class FakeArqPool:
     """ARQ 连接池替身：enqueue_job 记录任务；fail=True 模拟入队失败。"""
@@ -192,11 +219,15 @@ class FakeArqPool:
 
 
 class FakeObjectStore:
-    """对象存储替身：key -> bytes 字典；put_object 记录调用。"""
+    """对象存储替身：key -> bytes 字典；put_object / delete_object 记录调用。"""
 
     def __init__(self, objects=None):
         self.objects = dict(objects or {})
         self.put_calls = []
+        self.delete_calls = []
+
+    async def ensure_bucket(self):
+        pass
 
     async def get_object(self, key):
         return self.objects[key]
@@ -204,6 +235,10 @@ class FakeObjectStore:
     async def put_object(self, data, key, content_type="application/octet-stream"):
         self.put_calls.append((key, content_type))
         self.objects[key] = data
+
+    async def delete_object(self, key):
+        self.delete_calls.append(key)
+        self.objects.pop(key, None)
 
     async def object_size(self, key):
         data = self.objects.get(key)
@@ -226,16 +261,21 @@ class FakeEmbedding:
 
 
 class FakeVectorStore:
-    """向量库替身：collection 以名字代身，upsert 记录调用。"""
+    """向量库替身：collection 以名字代身，upsert / delete 记录调用。"""
 
     def __init__(self):
         self.upserts = []
+        self.deletes = []
 
     async def get_or_create_collection(self, name):
         return name
 
     async def upsert(self, collection, **kwargs):
         self.upserts.append((collection, kwargs))
+
+    async def delete(self, collection, ids):
+        if ids:
+            self.deletes.append((collection, list(ids)))
 
 
 class FakeLLM:
@@ -277,6 +317,15 @@ def async_value(value):
 
     async def _fn(*_args, **_kwargs):
         return value
+
+    return _fn
+
+
+def recording_async(calls: list):
+    """生成记录调用参数的异步替身（替换 invalidate_bm25 等异步失效函数，§20.5 B2）。"""
+
+    async def _fn(*args):
+        calls.append(args)
 
     return _fn
 
@@ -334,7 +383,8 @@ def make_resource(resource_id=21, uploader_id=9, review_status="approved", **ove
         "id": resource_id, "document_id": 11, "course_id": 5, "uploader_id": uploader_id,
         "title": "操作系统笔记", "description": "描述", "chapter_id": None,
         "review_status": review_status, "download_count": 3, "fav_count": 1,
-        "rating": None, "rating_count": 0, "download_cost": 0, "created_at": NOW,
+        "rating": None, "rating_count": 0, "download_cost": 0,
+        "approved_at": None, "created_at": NOW,
     }
     data.update(overrides)
     return SimpleNamespace(**data)

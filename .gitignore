@@ -10,21 +10,30 @@ venv/
 .ruff_cache/
 .coverage
 htmlcov/
+.config/
+.local/
+.gunicorn/
+tests/artifacts/
 
 # 环境与密钥（绝不提交）
 .env
 
 # 构建产物
-dist/
+/dist/
 build/
 client/dist/
 client/build/
+frontend/node_modules/
 
 # 备份与本地数据
 backups/
+.v13-work/
 
 # IDE / 系统
 .idea/
 .vscode/
 .DS_Store
 Thumbs.db
+
+# agents约束
+AGENTS.md

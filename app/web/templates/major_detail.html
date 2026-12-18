@@ -1,64 +1,114 @@
 {% extends "base.html" %}
-{% block title %}{{ major.name }} · 课程空间 · 知屿{% endblock %}
+{% block title %}{{ major.name }} · 课程空间 · 知屿 KnowIsle{% endblock %}
+{% block head %}
+{# 页面脚本须在 Alpine（defer）启动前执行：head 块内同步加载，勿加 defer #}
+<script src="/static/js/pages/major_detail.js"></script>
+{% endblock %}
 {% block content %}
-<div class="mb-6">
-  <a href="/majors" class="text-sm text-sky-600 hover:underline">← 全部专业</a>
-  <h1 class="mt-2 text-2xl font-bold text-slate-800">{{ major.name }}</h1>
-  {% if major.code %}<p class="mt-1 text-sm text-slate-400">专业代码 {{ major.code }}</p>{% endif %}
-</div>
+{% from "_icons.html" import icon %}
+{% from "_illustrations.html" import illo %}
+{% from "_page_header.html" import page_header %}
+{% call page_header(major.name,
+                    subtitle=(('专业代码 ' ~ major.code ~ ' · ') if major.code else '') ~ '选择一门课程进入资料库、AI 问答与讨论空间',
+                    back_href='/majors', back_label='全部专业', icon='graduation-cap', eyebrow='专业课程岛屿') %}
+  <span class="badge badge-brand num">共 {{ courses|length }} 门课程</span>
+{% endcall %}
 
-{% if courses %}
-<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+{# 课程卡片网格：admin 直建成功后由 major_detail.js 客户端追加卡片（免整页刷新） #}
+<div id="course-grid" class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
   {% for c in courses %}
-  <a href="/courses/{{ c.id }}"
-     class="block rounded-lg border border-slate-200 bg-white p-5 hover:border-sky-300 hover:shadow-sm transition">
-    <h2 class="font-semibold text-slate-700">{{ c.name }}</h2>
-    <p class="mt-2 text-sm text-slate-500 line-clamp-2">{{ c.description or '暂无简介' }}</p>
+  <a href="/courses/{{ c.id }}" data-slot="link" data-reveal
+     class="glass-card glass-card-hover group flex flex-col justify-between p-5 sm:p-6">
+    <div>
+      <div class="flex items-center gap-3.5">
+        <span data-slot="initial"
+              class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-brand-border bg-brand-soft text-base font-bold text-brand transition-transform group-hover:scale-105">{{ c.name[0] }}</span>
+        <div class="min-w-0 flex-1">
+          <h2 data-slot="name" class="truncate font-display text-card-title text-primary transition-colors group-hover:text-brand">{{ c.name }}</h2>
+          <p class="text-[11px] font-medium text-muted">公共课程岛屿</p>
+        </div>
+      </div>
+      <p data-slot="description" class="mt-3.5 line-clamp-2 text-sm leading-relaxed text-secondary">{{ c.description or '暂无简介，进入空间查看章节树与课程资料。' }}</p>
+    </div>
+    <div class="mt-5 flex items-center justify-between border-t border-default pt-3 text-xs">
+      <span class="badge badge-slate">资料 · 问答 · 讨论</span>
+      <span class="inline-flex items-center gap-1 font-semibold text-brand">
+        <span>进入空间</span>
+        {{ icon('chevron-right', 'h-3.5 w-3.5 transition-transform group-hover:translate-x-1') }}
+      </span>
+    </div>
   </a>
   {% endfor %}
 </div>
-{% else %}
-<div class="rounded-lg border border-dashed border-slate-300 bg-white p-12 text-center text-slate-400">
-  该专业暂无课程空间
+
+<div id="course-empty" class="empty-state glass-card py-14 {% if courses %}hidden{% endif %}">
+  {{ illo('shelf', 'mx-auto w-16 h-16 sm:w-20 sm:h-20') }}
+  <p class="mt-4 text-base font-semibold text-primary">该专业暂无课程空间</p>
+  {% if user %}
+  <p class="mt-1.5 text-sm text-muted">在下方{{ '创建' if user.role == 'admin' else '申请开通' }}第一个课程空间，让这座岛屿开始生长。</p>
+  {% else %}
+  <p class="mt-1.5 text-sm text-muted">登录后即可申请开通第一个课程空间。</p>
+  <a href="/login" class="btn btn-primary mt-6">{{ icon('user', 'h-4 w-4') }} 去登录</a>
+  {% endif %}
 </div>
-{% endif %}
 
 {# 课程空间开通：管理员直接创建（active）；学生提交申请（pending，§4.1） #}
 {% if user %}
-<div class="mt-8 rounded-lg border border-slate-200 bg-white p-5"
-     x-data="{ name: '', description: '', msg: '', error: '',
-       async submit() {
-         this.msg = ''; this.error = '';
-         const resp = await fetch('/api/courses', {
-           method: 'POST', headers: {'Content-Type': 'application/json'},
-           body: JSON.stringify({name: this.name, description: this.description || null,
-                                 major_id: {{ major.id }}}),
-         });
-         const data = await resp.json().catch(() => ({}));
-         if (resp.ok) {
-           this.msg = data.applied ? '已提交开通申请，等待管理员审批' : '课程空间已创建';
-           setTimeout(() => window.location.reload(), 800);
-         } else { this.error = data.detail || ('创建失败 ' + resp.status); }
-       } }">
-  <h2 class="font-semibold text-slate-700">
-    {{ '创建课程空间' if user.role == 'admin' else '申请开通课程空间' }}
+<section class="glass-card mt-8 p-5 sm:p-6" x-data="courseApply({{ major.id }}, {{ 'true' if user.role == 'admin' else 'false' }})">
+  <span class="badge {{ 'badge-accent' if user.role == 'admin' else 'badge-brand' }}">{{ '管理员直建' if user.role == 'admin' else '课程共建' }}</span>
+  <h2 class="mt-2.5 flex items-center gap-2 text-base font-bold text-primary">
+    {{ icon('plus', 'h-4 w-4 text-brand') }}
+    <span>{{ '创建课程空间' if user.role == 'admin' else '申请开通课程空间' }}</span>
   </h2>
-  <div class="mt-3 flex flex-col sm:flex-row gap-3">
-    <input type="text" x-model="name" placeholder="课程名称" required
-           class="flex-1 rounded border border-slate-300 px-3 py-2 text-sm">
-    <input type="text" x-model="description" placeholder="简介（选填）"
-           class="flex-1 rounded border border-slate-300 px-3 py-2 text-sm">
-    <button @click="submit()"
-            class="rounded bg-sky-600 px-4 py-2 text-sm text-white hover:bg-sky-700">
-      {{ '创建' if user.role == 'admin' else '提交申请' }}
+  <p class="mt-1 text-xs text-muted">
+    {{ '管理员提交后将立即上线公共空间，并自动同步插入上方列表。' if user.role == 'admin' else '没有找到想学的课程？提交开通申请，管理员审批后即开放共享资料库。' }}
+  </p>
+
+  <div class="mt-4 flex flex-col gap-3 sm:flex-row">
+    <label for="course-apply-name" class="sr-only">课程名称</label>
+    <input id="course-apply-name" type="text" x-model="name" placeholder="课程名称，如 编译原理" required
+           class="input-base flex-1">
+    <label for="course-apply-desc" class="sr-only">课程简介（选填）</label>
+    <input id="course-apply-desc" type="text" x-model="description" placeholder="简介（选填，例如学分/教材版本）"
+           class="input-base flex-1">
+    <button type="button" @click="submit()" :disabled="loading" :class="{'btn-loading': loading}" class="btn btn-primary" data-magnetic>
+      <span x-text="loading ? '提交中…' : '{{ '创建' if user.role == 'admin' else '提交申请' }}'"></span>
     </button>
   </div>
-  <p x-show="msg" x-text="msg" class="mt-2 text-sm text-green-600"></p>
-  <p x-show="error" x-text="error" class="mt-2 text-sm text-red-600"></p>
-</div>
+
+  <p x-show="error" x-text="error" x-cloak role="alert" class="status-danger mt-3"></p>
+  <p x-show="applied" x-cloak role="status" class="status-success mt-3 flex items-center gap-2">
+    {{ icon('check-circle', 'h-4 w-4 shrink-0') }}
+    <span>已提交开通申请，管理员审批通过后课程空间将出现在上方列表。</span>
+  </p>
+</section>
+{% elif not courses %}
 {% else %}
-<p class="mt-8 text-sm text-slate-400">
-  <a href="/login" class="text-sky-600 hover:underline">登录</a> 后可申请开通课程空间
+<p class="mt-8 flex items-center gap-2 text-sm text-muted">
+  {{ icon('info', 'h-4 w-4 text-disabled') }}
+  <span><a href="/login" class="font-semibold text-brand underline hover:opacity-80">登录</a> 后可申请开通新的课程空间。</span>
 </p>
 {% endif %}
+
+<template id="course-card-tpl">
+  <a data-slot="link" href="#" class="glass-card glass-card-hover group flex flex-col justify-between p-5 sm:p-6">
+    <div>
+      <div class="flex items-center gap-3.5">
+        <span data-slot="initial" class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-brand-border bg-brand-soft text-base font-bold text-brand transition-transform group-hover:scale-105"></span>
+        <div class="min-w-0 flex-1">
+          <h2 data-slot="name" class="truncate font-display text-card-title text-primary transition-colors group-hover:text-brand"></h2>
+          <p class="text-[11px] font-medium text-muted">公共课程岛屿</p>
+        </div>
+      </div>
+      <p data-slot="description" class="mt-3.5 line-clamp-2 text-sm leading-relaxed text-secondary"></p>
+    </div>
+    <div class="mt-5 flex items-center justify-between border-t border-default pt-3 text-xs">
+      <span class="badge badge-slate">资料 · 问答 · 讨论</span>
+      <span class="inline-flex items-center gap-1 font-semibold text-brand">
+        <span>进入空间</span>
+        {{ icon('chevron-right', 'h-3.5 w-3.5 transition-transform group-hover:translate-x-1') }}
+      </span>
+    </div>
+  </a>
+</template>
 {% endblock %}

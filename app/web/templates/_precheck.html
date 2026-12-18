@@ -1,81 +1,92 @@
+{% from "_icons.html" import icon %}
 {# 预检结果侧栏宏（review.html / admin_review.html 共用）：
    precheck_result JSONB 形如 {format_ok, duplicate, sensitive_hits:[],
    ai_review:{relevance,completeness,quality,issues:[],suggested_chapter}|{error},
    hard_fail, reason}；为 None 时表示预检仍在进行。 #}
-{% macro precheck_panel(p) %}
-<div class="rounded-card border border-slate-200 bg-white p-4 shadow-card">
-  <h3 class="text-sm font-semibold text-slate-700">自动预检结果</h3>
+{% macro precheck_panel(p, embedded=false) %}
+<div class="{{ 'rounded-2xl bg-surface-inset p-4 sm:p-5' if embedded else 'glass-card p-5' }}">
+  <div class="flex items-center justify-between gap-2">
+    <h3 class="flex items-center gap-2 font-display text-sm font-semibold text-primary">
+      {{ icon('shield-check', 'w-4 h-4 text-brand-text') }}
+      <span>自动预检结果</span>
+    </h3>
+    {% if not p %}
+    <span class="badge badge-slate">预检中</span>
+    {% elif p.hard_fail %}
+    <span class="badge badge-danger">硬性拦截</span>
+    {% else %}
+    <span class="badge badge-brand">预检完成</span>
+    {% endif %}
+  </div>
   {% if not p %}
-  <p class="mt-2 text-xs text-slate-400">预检进行中，稍后刷新查看。</p>
+  <p class="mt-2.5 text-xs text-muted">预检进行中，稍后刷新查看。</p>
   {% else %}
-  <ul class="mt-2 space-y-1.5 text-xs">
-    <li class="flex items-center gap-2">
+  <ul class="mt-3 space-y-2 text-xs">
+    <li class="flex items-center gap-2.5">
       {% if p.format_ok %}
-      <span class="rounded bg-emerald-50 px-1.5 py-0.5 text-emerald-700">通过</span>
+      <span class="badge badge-brand">通过</span>
       {% else %}
-      <span class="rounded bg-red-50 px-1.5 py-0.5 text-red-600">未通过</span>
+      <span class="badge badge-danger">未通过</span>
       {% endif %}
-      <span class="text-slate-600">格式检查</span>
+      <span class="text-secondary">格式检查</span>
     </li>
-    <li class="flex items-center gap-2">
+    <li class="flex items-center gap-2.5">
       {% if p.duplicate %}
-      <span class="rounded bg-amber-50 px-1.5 py-0.5 text-amber-700">疑似重复</span>
+      <span class="badge badge-accent">疑似重复</span>
       {% else %}
-      <span class="rounded bg-emerald-50 px-1.5 py-0.5 text-emerald-700">未发现重复</span>
+      <span class="badge badge-brand">未发现重复</span>
       {% endif %}
-      <span class="text-slate-600">内容查重</span>
+      <span class="text-secondary">内容查重</span>
     </li>
-    <li class="flex items-start gap-2">
+    <li class="flex items-start gap-2.5">
       {% if p.sensitive_hits %}
-      <span class="rounded bg-red-50 px-1.5 py-0.5 text-red-600">
-        命中 {{ p.sensitive_hits|length }} 处
-      </span>
+      <span class="badge badge-danger shrink-0">命中 {{ p.sensitive_hits|length }} 处</span>
       {% else %}
-      <span class="rounded bg-emerald-50 px-1.5 py-0.5 text-emerald-700">未命中</span>
+      <span class="badge badge-brand shrink-0">未命中</span>
       {% endif %}
-      <span class="text-slate-600">
+      <span class="text-secondary">
         敏感词检测
         {% if p.sensitive_hits %}
-        <span class="mt-1 block text-red-500">{{ p.sensitive_hits|join('、') }}</span>
+        <span class="mt-1 block font-medium text-danger">{{ p.sensitive_hits|join('、') }}</span>
         {% endif %}
       </span>
     </li>
   </ul>
 
   {% if p.ai_review %}
-  <div class="mt-3 border-t border-slate-100 pt-3">
-    <p class="text-xs font-medium text-slate-500">AI 初评</p>
+  <div class="mt-4 border-t border-default pt-3.5">
+    <p class="text-xs font-semibold text-secondary">AI 初评</p>
     {% if p.ai_review.error %}
-    <p class="mt-1 text-xs text-slate-400">AI 初评暂不可用：{{ p.ai_review.error }}</p>
+    <p class="mt-1.5 text-xs text-muted">AI 初评暂不可用：{{ p.ai_review.error }}</p>
     {% else %}
-    {# 三分数字卡：≥70 绿、<50 红、其余中性；质量分按同一阈值着色 #}
-    <dl class="mt-2 grid grid-cols-3 gap-2 text-center">
+    <dl class="mt-2.5 grid grid-cols-3 gap-2.5 text-center">
       {% for label, score in [('相关性', p.ai_review.relevance),
                               ('完整性', p.ai_review.completeness),
                               ('质量', p.ai_review.quality)] %}
-      <div class="rounded-lg border border-slate-100 bg-slate-50 px-2 py-2">
-        <dd class="text-xl font-bold
-                   {{ 'text-emerald-600' if score >= 70 else ('text-red-600' if score < 50 else 'text-slate-700') }}">
+      <div class="precheck-score-card">
+        <dd class="font-display text-xl font-bold tabular-nums
+                   {{ 'text-brand-text' if score >= 70 else ('text-danger' if score < 50 else 'text-primary') }}">
           {{ score }}
         </dd>
-        <dt class="mt-0.5 text-xs text-slate-400">{{ label }}</dt>
+        <dt class="mt-0.5 text-xs text-muted">{{ label }}</dt>
+        <progress class="zy-progress mt-2 h-1.5 w-full" value="{{ score }}" max="100" aria-label="{{ label }}评分 {{ score }}"></progress>
       </div>
       {% endfor %}
     </dl>
     {% if p.ai_review.issues %}
-    <ul class="mt-2 list-disc pl-4 text-xs text-amber-700">
+    <ul class="mt-3 list-disc space-y-1 pl-4 text-xs text-accent-text">
       {% for issue in p.ai_review.issues %}<li>{{ issue }}</li>{% endfor %}
     </ul>
     {% endif %}
     {% if p.ai_review.suggested_chapter %}
-    <p class="mt-2 text-xs text-slate-400">建议挂载章节：{{ p.ai_review.suggested_chapter }}</p>
+    <p class="mt-2.5 text-xs text-muted">建议挂载章节：<span class="font-medium text-secondary">{{ p.ai_review.suggested_chapter }}</span></p>
     {% endif %}
     {% endif %}
   </div>
   {% endif %}
 
   {% if p.hard_fail %}
-  <p class="mt-3 rounded bg-red-50 px-2 py-1.5 text-xs text-red-600">
+  <p class="mt-3 rounded-lg border border-danger-border bg-danger-soft px-3 py-2 text-xs text-danger">
     预检硬性不通过：{{ p.reason or '未给出原因' }}
   </p>
   {% endif %}

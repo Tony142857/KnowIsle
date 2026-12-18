@@ -1,320 +1,376 @@
 {% extends "base.html" %}
 {% block title %}个人知识库 · 知屿 KnowIsle{% endblock %}
 {% block head %}
-{# 页面交互逻辑已外置（CSP 兼容）：学期/课程/章节/上传/投稿/解析轮询。
-   同步加载（勿加 defer）：须在 defer 的 Alpine 启动前执行，x-data 才能找到全局工厂函数 #}
 <script src="/static/js/pages/library.js"></script>
 {% endblock %}
+{% from "_icons.html" import icon %}
+{% from "_illustrations.html" import illo %}
+{% from "_page_header.html" import page_header %}
 
-{# 解析状态徽章：解析中 / 已完成 / 失败 #}
-{% macro status_badge(status) %}
-{% if status == 'parsed' %}
-<span class="rounded bg-emerald-50 px-2 py-0.5 text-xs text-emerald-700">已完成</span>
-{% elif status == 'failed' %}
-<span class="rounded bg-red-50 px-2 py-0.5 text-xs text-red-600">解析失败</span>
-{% else %}
-<span class="rounded bg-amber-50 px-2 py-0.5 text-xs text-amber-700">解析中</span>
-{% endif %}
-{% endmacro %}
-
-{# 投稿状态徽章：预检中 / 审核中 / 已上架 / 已驳回 #}
 {% macro review_badge(res) %}
 {% if res.review_status == 'approved' %}
-<a href="/resources/{{ res.resource_id }}"
-   class="shrink-0 rounded bg-sky-50 px-2 py-0.5 text-xs text-sky-700 hover:underline">已上架</a>
+<a href="/resources/{{ res.resource_id }}" class="badge badge-brand hover:underline">已上架</a>
 {% elif res.review_status == 'co_reviewing' %}
-<span class="shrink-0 rounded bg-violet-50 px-2 py-0.5 text-xs text-violet-700">审核中</span>
+<span class="badge badge-accent">{{ '终审中' if res.review_stage == 'final' else '协审中' }}</span>
 {% elif res.review_status == 'pending' %}
-<span class="shrink-0 rounded bg-amber-50 px-2 py-0.5 text-xs text-amber-700">预检中</span>
+<span class="badge badge-slate">预检中</span>
 {% else %}
-<span class="shrink-0 rounded bg-red-50 px-2 py-0.5 text-xs text-red-600">已驳回</span>
+<span class="badge badge-danger">已驳回</span>
 {% endif %}
 {% endmacro %}
 
-{# 课程卡片：章节列表 / 文档列表 / 添加章节 / 上传资料 / AI 问答入口 #}
+{% macro review_timeline(res) %}
+{% set is_rejected = res.review_status == 'rejected' %}
+{% set stage_idx = 3 if res.review_status == 'approved' else (2 if res.review_status == 'co_reviewing' and res.review_stage == 'final' else (1 if res.review_status == 'co_reviewing' else 0)) %}
+{% set reject_idx = 2 if (is_rejected and res.review_stage == 'final') else (1 if (is_rejected and res.review_stage == 'co_review') else (0 if is_rejected else -1)) %}
+<div class="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-muted">
+  <span>投稿进度：预检 → 协审 → 终审 → 上架</span>
+  <div class="step-timeline" aria-hidden="true">
+    {% for label in ('预检', '协审', '终审', '上架') %}
+    {% set idx = loop.index0 %}
+    <span class="step-timeline-node {{ 'is-error' if idx == reject_idx else ('is-active' if not is_rejected and idx <= stage_idx else '') }}">{{ label }}</span>
+    {% endfor %}
+  </div>
+</div>
+{% endmacro %}
+
+{% macro document_actions(d, res, course_id) %}
+<div class="flex flex-wrap items-center gap-2 text-xs">
+  <span class="badge" :class="statusClass(documentStatus({{ d.id }}, '{{ d.status }}'))"
+        x-text="statusLabel(documentStatus({{ d.id }}, '{{ d.status }}'))"></span>
+  {% if res %}{{ review_badge(res) }}{% endif %}
+  <span x-show="submitted[{{ d.id }}]" x-cloak class="badge badge-slate"
+        x-text="submitted[{{ d.id }}] && submitted[{{ d.id }}].label || '预检中'"></span>
+  <span class="text-muted" data-rel-time="{{ d.created_at.isoformat() }}"
+        title="{{ d.created_at.strftime('%Y-%m-%d %H:%M') }}">{{ d.created_at.strftime('%Y-%m-%d %H:%M') }}</span>
+</div>
+<div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+  <a x-show="documentStatus({{ d.id }}, '{{ d.status }}') === 'parsed'" {% if d.status != 'parsed' %}x-cloak{% endif %}
+     href="/documents/{{ d.id }}/source" target="_blank" rel="noopener"
+     class="font-medium text-brand hover:underline">原文溯源</a>
+  <button type="button" x-show="canSubmit({{ d.id }}, {{ 'true' if not res or res.review_status == 'rejected' else 'false' }})"
+          {% if d.status != 'parsed' or (res and res.review_status != 'rejected') %}x-cloak{% endif %}
+          @click="openSubmit({{ d.id }}, {{ d.file_name|tojson|forceescape }})"
+          class="font-medium text-brand hover:underline">
+    {{ '重新投稿' if res else '投稿到公共库' }}
+  </button>
+  <button type="button" x-show="documentStatus({{ d.id }}, '{{ d.status }}') === 'failed'"
+          {% if d.status != 'failed' %}x-cloak{% endif %} @click="prepareReupload({{ course_id }}, {{ d.id }})"
+          class="font-semibold text-danger hover:underline">选择同文件重传</button>
+  <button type="button" x-show="docStates[{{ d.id }}] && docStates[{{ d.id }}].poll_error" x-cloak
+          @click="resumePolling({{ d.id }})" class="font-medium text-brand hover:underline">继续检查</button>
+  {% if res and res.review_status == 'pending' %}
+  <button type="button" @click="retrySubmission({{ d.id }})" :disabled="retryingSubmission === {{ d.id }}"
+          class="font-medium text-brand hover:underline">重试预检</button>
+  {% endif %}
+  {% if d.file_type in ('word', 'ppt') and not d.preview_key %}
+  <button type="button" @click="retryPreview({{ d.id }})" class="font-medium text-brand hover:underline">重试预览</button>
+  {% endif %}
+</div>
+<p x-show="documentError({{ d.id }}, {{ d.parse_error|default('', true)|tojson|forceescape }})" x-cloak role="alert"
+   class="status-danger mt-1 w-full text-xs"
+   x-text="documentError({{ d.id }}, {{ d.parse_error|default('', true)|tojson|forceescape }})"></p>
+<p x-show="docStates[{{ d.id }}] && docStates[{{ d.id }}].poll_error" x-cloak role="alert"
+   class="mt-1 w-full text-xs text-warning" x-text="docStates[{{ d.id }}].poll_error"></p>
+{% if res %}
+{{ review_timeline(res) }}
+{% if res.review_status == 'rejected' and res.review_reason %}
+<p class="status-danger mt-1 w-full text-xs">驳回理由：{{ res.review_reason }}</p>
+{% endif %}
+{% endif %}
+{% endmacro %}
+
 {% macro course_card(item, resource_map) %}
 {% set c = item.course %}
-{% set type_labels = {'pdf_textbook': 'PDF 教材', 'ppt': 'PPT', 'word': 'Word', 'markdown': 'Markdown'} %}
-<div class="animate-fade-up rounded-card border border-slate-200 bg-white p-4 shadow-card card-hover">
-  <div class="flex flex-wrap items-center gap-3">
-    <h3 class="text-base font-semibold text-slate-800">{{ c.name }}</h3>
-    {% if c.status != 'active' %}
-    <span class="rounded bg-amber-100 px-2 py-0.5 text-xs text-amber-700">
-      {{ '待审批' if c.status == 'pending' else '已停用' }}
-    </span>
-    {% endif %}
-    <span class="text-xs text-slate-400">{{ item.documents|length }} 份资料</span>
-    <div class="ml-auto flex flex-wrap items-center gap-3 text-sm">
-      <a href="/library/chat?course_id={{ c.id }}" class="text-brand-600 transition-colors hover:text-brand-700 hover:underline">AI 问答</a>
-      <a href="/library/review?course_id={{ c.id }}" class="text-brand-600 transition-colors hover:text-brand-700 hover:underline">复习工具</a>
-      <button @click="chapterFormFor = chapterFormFor === {{ c.id }} ? null : {{ c.id }}; chapterTitle = ''"
-              class="text-slate-500 transition-colors hover:text-brand-700">添加章节</button>
-      <button @click="uploadFormFor = uploadFormFor === {{ c.id }} ? null : {{ c.id }}; uploadChapterId = ''; uploadFile = null"
-              class="text-slate-500 transition-colors hover:text-brand-700">上传资料</button>
-    </div>
-  </div>
-
-  {# 章节（一级展示，用于上传挂载） #}
-  {% if item.chapters %}
-  <p class="mt-2 text-xs text-slate-400">
-    章节：{% for ch in item.chapters %}{{ ch.title }}{{ ' · ' if not loop.last }}{% endfor %}
-  </p>
-  {% endif %}
-
-  {# 添加章节（简单一级） #}
-  <div x-show="chapterFormFor === {{ c.id }}" x-cloak
-       class="mt-3 flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 p-3">
-    <input type="text" x-model="chapterTitle" placeholder="章节标题"
-           class="flex-1 rounded-md border border-slate-300 px-2 py-1.5 text-sm transition-colors focus:border-brand-500 focus:outline-none">
-    <button @click="createChapter({{ c.id }})" :disabled="loading"
-            class="rounded-md bg-brand-600 px-3 py-1.5 text-sm text-white transition-colors hover:bg-brand-700 disabled:opacity-50">
-      添加
-    </button>
-  </div>
-
-  {# 上传资料：选章节（可选）+ 文件选择 → POST /api/documents #}
-  <div x-show="uploadFormFor === {{ c.id }}" x-cloak
-       class="mt-3 space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-3">
-    <div class="flex flex-wrap items-center gap-2">
-      <select x-model="uploadChapterId"
-              class="rounded-md border border-slate-300 px-2 py-1.5 text-sm transition-colors focus:border-brand-500 focus:outline-none">
-        <option value="">不挂载章节</option>
-        {% for ch in item.chapters %}
-        <option value="{{ ch.id }}">{{ ch.title }}</option>
-        {% endfor %}
-      </select>
-      <input type="file" @change="uploadFile = $event.target.files[0] || null"
-             class="text-sm text-slate-500 file:mr-2 file:rounded-md file:border-0 file:bg-brand-50 file:px-3 file:py-1.5 file:text-sm file:text-brand-700 file:transition-colors hover:file:bg-brand-100">
-      <button @click="upload({{ c.id }})" :disabled="loading"
-              class="rounded-md bg-brand-600 px-3 py-1.5 text-sm text-white transition-colors hover:bg-brand-700 disabled:opacity-50">
-        上传
+{% set type_icons = {'pdf_textbook': 'file-pdf', 'ppt': 'file-ppt', 'word': 'file-word', 'markdown': 'file-md'} %}
+<div class="glass-card p-5 sm:p-6" data-reveal>
+  <div class="flex flex-wrap items-center gap-2.5">
+    <h3 class="font-display text-card-title text-primary">{{ c.name }}</h3>
+    {% if c.status != 'active' %}<span class="badge badge-slate">{{ '待审批' if c.status == 'pending' else '已停用' }}</span>{% endif %}
+    <span class="badge badge-slate num" data-doc-count="{{ c.id }}">{{ item.documents|length }} 份资料</span>
+    <div class="ml-auto flex flex-wrap items-center gap-2 text-xs">
+      <a href="/library/chat?course_id={{ c.id }}" class="btn btn-secondary btn-sm">
+        {{ icon('chat', 'h-3.5 w-3.5') }}
+        <span>AI 问答</span>
+      </a>
+      <a href="/library/review?course_id={{ c.id }}" class="btn btn-ghost btn-sm">
+        {{ icon('sparkles', 'h-3.5 w-3.5') }}
+        <span>复习工具</span>
+      </a>
+      <button type="button" @click="chapterFormFor = chapterFormFor === {{ c.id }} ? null : {{ c.id }}; chapterTitle = ''"
+              class="btn btn-ghost btn-sm">添加章节</button>
+      <button type="button" data-upload-course="{{ c.id }}" @click="openUpload({{ c.id }})"
+              class="btn btn-primary btn-sm">
+        {{ icon('upload', 'h-3.5 w-3.5') }}
+        <span>上传资料</span>
       </button>
     </div>
-    <p class="text-xs text-slate-400">支持 PDF 教材 / PPT / Word / Markdown，上传后自动解析入库。</p>
   </div>
 
-  {# 文档列表（服务端渲染 + 上传后客户端追加的解析中文档） #}
-  {% if item.documents %}
-  <ul class="mt-3 divide-y divide-slate-100">
+  <div id="chapter-list-{{ c.id }}" class="mt-3 flex flex-wrap items-center gap-1.5">
+    {% for ch in item.chapters %}<span class="badge badge-slate">{{ ch.title }}{{ icon('chevron-right', 'w-3 h-3 text-muted') }}</span>{% endfor %}
+  </div>
+
+  <div x-show="chapterFormFor === {{ c.id }}" x-cloak class="mt-3 flex items-center gap-2 rounded-xl bg-surface-inset p-3">
+    <label for="chapter-title-{{ c.id }}" class="sr-only">章节标题</label>
+    <input id="chapter-title-{{ c.id }}" type="text" x-model="chapterTitle" placeholder="章节标题" class="input-base flex-1 !py-1.5">
+    <button type="button" @click="createChapter({{ c.id }})" :disabled="loading" class="btn btn-primary btn-sm">添加</button>
+  </div>
+
+  {# 发光玻璃拖拽上传舱（去套娃单层容器） #}
+  <div x-show="uploadFormFor === {{ c.id }}" x-cloak :aria-busy="uploading && uploadCourseId === {{ c.id }}"
+       class="upload-pod mt-3.5 space-y-3 p-4 text-center sm:p-5" :class="{'is-dragging': draggingCourse === {{ c.id }}}"
+       @dragenter.prevent="draggingCourse = {{ c.id }}" @dragover.prevent
+       @dragleave.prevent="draggingCourse = null" @drop.prevent="selectDropped({{ c.id }}, $event)">
+    {{ icon('upload', 'mx-auto h-7 w-7 text-brand') }}
+    <p class="text-sm font-medium text-primary">拖拽课件到这里，或从本地选择文件</p>
+    <label :for="'upload-file-' + {{ c.id }}" class="inline-block cursor-pointer text-xs font-semibold text-brand hover:underline">选择本地文件</label>
+    <input :id="'upload-file-' + {{ c.id }}" type="file" accept=".pdf,.pptx,.docx,.md,.markdown"
+           @change="selectFile({{ c.id }}, $event.target.files[0] || null)"
+           class="block w-full text-xs text-muted file:mr-3 file:rounded-lg file:border-0 file:bg-brand-soft file:px-3 file:py-1.5 file:font-semibold file:text-brand-text">
+    <p class="text-xs text-muted">支持 PDF、PPTX、DOCX、Markdown，单文件不超过 50MB；旧 .doc/.ppt 请先另存为新格式。</p>
+    <p x-show="uploadFile && uploadCourseId === {{ c.id }}" class="text-left text-sm font-medium text-secondary" x-text="uploadFile && uploadFile.name"></p>
+    <div class="flex flex-wrap items-center justify-center gap-3">
+      <button type="button" @click="upload({{ c.id }})" :disabled="uploading || !uploadFile || uploadCourseId !== {{ c.id }}"
+              :aria-busy="uploading && uploadCourseId === {{ c.id }}" :class="{'btn-loading': uploading && uploadCourseId === {{ c.id }}}"
+              class="btn btn-primary btn-sm" x-text="retryDocId ? '重新上传' : '开始上传'"></button>
+      <span x-show="uploading && uploadCourseId === {{ c.id }}" class="text-xs font-semibold text-brand num" x-text="'上传 ' + uploadProgress + '%'"></span>
+    </div>
+    <progress x-show="uploading && uploadCourseId === {{ c.id }}" max="100" :value="uploadProgress"
+              class="zy-progress" :aria-label="'上传进度 ' + uploadProgress + '%'"></progress>
+  </div>
+
+  <ul class="mt-3 divide-y divide-default">
     {% for d in item.documents %}
     {% set res = resource_map.get(d.id) %}
-    <li class="flex flex-wrap items-center gap-x-3 gap-y-1 py-2 text-sm">
-      <span class="min-w-0 flex-1 truncate text-slate-700" title="{{ d.file_name }}">{{ d.file_name }}</span>
-      <span class="shrink-0 text-xs text-slate-400">{{ type_labels.get(d.file_type, d.file_type) }}</span>
-      {{ status_badge(d.status) }}
-      {% if res %}{{ review_badge(res) }}{% endif %}
-      <span class="shrink-0 text-xs text-slate-400">{{ d.created_at.strftime('%Y-%m-%d %H:%M') }}</span>
-      <a href="/documents/{{ d.id }}/source" target="_blank"
-         class="shrink-0 text-xs text-sky-600 hover:underline">原文溯源</a>
-      {# 已解析且未在审/未上架（或已驳回允许重投）的文档可投稿 #}
-      {% if d.status == 'parsed' and (not res or res.review_status == 'rejected') %}
-      <button @click="openSubmit({{ d.id }}, {{ d.file_name|tojson|forceescape }})"
-              class="shrink-0 text-xs text-sky-600 hover:underline">
-        {{ '重新投稿' if res else '投稿到公共库' }}
-      </button>
-      {% endif %}
+    <li id="document-{{ d.id }}" data-document-id="{{ d.id }}" data-course-id="{{ c.id }}"
+        data-file-name="{{ d.file_name }}" data-status="{{ d.status }}"
+        class="flex scroll-mt-24 flex-col gap-1.5 py-3 text-sm">
+      <span class="flex min-w-0 items-center gap-2 font-medium text-primary" title="{{ d.file_name }}">
+        {{ icon(type_icons.get(d.file_type, 'file-text'), 'w-4 h-4 shrink-0 text-brand') }}
+        <span class="truncate">{{ d.file_name }}</span>
+      </span>
+      {{ document_actions(d, res, c.id) }}
     </li>
     {% endfor %}
     <template x-for="d in (pending[{{ c.id }}] || [])" :key="d.id">
-      <li class="flex flex-wrap items-center gap-x-3 gap-y-1 py-2 text-sm">
-        <span class="min-w-0 flex-1 truncate text-slate-700" x-text="d.file_name"></span>
-        {# 解析中：不定态 shimmer 进度条（轮询期间视觉反馈） #}
-        <span x-show="d.status === 'parsing'"
-              class="h-1.5 w-24 shrink-0 overflow-hidden rounded-full">
-          <span class="skeleton block h-full w-full rounded-full"></span>
-        </span>
-        <span class="shrink-0 rounded px-2 py-0.5 text-xs"
-              :class="d.status === 'parsed' ? 'bg-emerald-50 text-emerald-700'
-                    : (d.status === 'failed' ? 'bg-red-50 text-red-600' : 'bg-amber-50 text-amber-700')"
-              x-text="statusLabel(d.status)"></span>
-        <span class="shrink-0 text-xs text-slate-400">刚刚</span>
-        <a :href="'/documents/' + d.id + '/source'" target="_blank"
-           class="shrink-0 text-xs text-brand-600 transition-colors hover:text-brand-700 hover:underline">原文溯源</a>
+      <li :id="'document-' + d.id" class="flex scroll-mt-24 flex-col gap-1.5 py-3 text-sm">
+        <span class="min-w-0 truncate font-medium text-primary" x-text="d.file_name"></span>
+        <div class="flex flex-wrap items-center gap-2 text-xs">
+          <span class="badge" :class="statusClass(d.status)" x-text="statusLabel(d.status)"></span>
+          <span x-show="submitted[d.id]" x-cloak class="badge badge-slate">预检中</span>
+          <span class="text-muted">刚刚</span>
+        </div>
+        <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+          <a x-show="d.status === 'parsed'" x-cloak :href="'/documents/' + d.id + '/source'" target="_blank" rel="noopener"
+             class="font-medium text-brand hover:underline">原文溯源</a>
+          <button type="button" x-show="d.status === 'parsed' && !submitted[d.id]" x-cloak
+                  @click="openSubmit(d.id, d.file_name)" class="font-medium text-brand hover:underline">投稿到公共库</button>
+          <button type="button" x-show="submitted[d.id]" x-cloak @click="retrySubmission(d.id)"
+                  :disabled="retryingSubmission === d.id" class="font-medium text-brand hover:underline">重试预检</button>
+          <button type="button" x-show="d.status === 'failed'" x-cloak @click="prepareReupload({{ c.id }}, d.id)"
+                  class="font-semibold text-danger hover:underline">选择同文件重传</button>
+          <button type="button" x-show="d.poll_error" x-cloak @click="resumePolling(d.id)" class="font-medium text-brand hover:underline">继续检查</button>
+        </div>
+        <p x-show="d.status === 'failed'" x-cloak role="alert" class="status-danger text-xs"
+           x-text="d.parse_error || '解析失败，请选择同文件重传'"></p>
+        <p x-show="d.poll_error" x-cloak role="alert" class="text-xs text-warning" x-text="d.poll_error"></p>
       </li>
     </template>
   </ul>
-  {% else %}
-  <ul class="mt-3">
-    <template x-for="d in (pending[{{ c.id }}] || [])" :key="d.id">
-      <li class="flex flex-wrap items-center gap-x-3 gap-y-1 py-2 text-sm">
-        <span class="min-w-0 flex-1 truncate text-slate-700" x-text="d.file_name"></span>
-        <span x-show="d.status === 'parsing'"
-              class="h-1.5 w-24 shrink-0 overflow-hidden rounded-full">
-          <span class="skeleton block h-full w-full rounded-full"></span>
-        </span>
-        <span class="shrink-0 rounded px-2 py-0.5 text-xs"
-              :class="d.status === 'parsed' ? 'bg-emerald-50 text-emerald-700'
-                    : (d.status === 'failed' ? 'bg-red-50 text-red-600' : 'bg-amber-50 text-amber-700')"
-              x-text="statusLabel(d.status)"></span>
-        <span class="shrink-0 text-xs text-slate-400">刚刚</span>
-      </li>
-    </template>
-  </ul>
-  <p x-show="!(pending[{{ c.id }}] || []).length" class="mt-3 text-xs text-slate-400">
-    暂无资料。点击「上传资料」导入课件 / 教材，解析完成后即可向 AI 提问。
+  <p x-show="!{{ item.documents|length }} && !(pending[{{ c.id }}] || []).length" class="mt-3 text-xs text-muted">
+    暂无资料。上传课件或教材并解析完成后，即可一键提问或投稿公共库。
   </p>
-  {% endif %}
 </div>
 {% endmacro %}
 
 {% block content %}
+{% set ns = namespace(courses=0, docs=0, parsed=0, submitted=0) %}
+{% for group in semester_groups %}
+  {% for item in group.courses %}
+    {% set ns.courses = ns.courses + 1 %}
+    {% for d in item.documents %}
+      {% set ns.docs = ns.docs + 1 %}
+      {% if d.status == 'parsed' %}{% set ns.parsed = ns.parsed + 1 %}{% endif %}
+      {% if resource_map.get(d.id) %}{% set ns.submitted = ns.submitted + 1 %}{% endif %}
+    {% endfor %}
+  {% endfor %}
+{% endfor %}
+{% for item in uncategorized %}
+  {% set ns.courses = ns.courses + 1 %}
+  {% for d in item.documents %}
+    {% set ns.docs = ns.docs + 1 %}
+    {% if d.status == 'parsed' %}{% set ns.parsed = ns.parsed + 1 %}{% endif %}
+    {% if resource_map.get(d.id) %}{% set ns.submitted = ns.submitted + 1 %}{% endif %}
+  {% endfor %}
+{% endfor %}
+
 <div x-data="libraryPage()">
-  <div class="mb-6 flex flex-wrap items-center gap-3">
-    <h1 class="text-2xl font-bold text-slate-800">个人知识库</h1>
-    <p class="text-sm text-slate-400">私有资料上传 → 解析入库 → AI 问答与原文溯源</p>
-    <div class="ml-auto flex gap-2">
-      <a href="/library/review"
-         class="rounded-md border border-slate-300 px-3 py-1.5 text-sm text-slate-600 transition-colors hover:bg-slate-100">
-        复习工具
-      </a>
-      <button @click="showSemesterForm = !showSemesterForm; showCourseForm = false"
-              class="rounded-md border border-slate-300 px-3 py-1.5 text-sm text-slate-600 transition-colors hover:bg-slate-100">
-        新建学期
-      </button>
-      <button @click="showCourseForm = !showCourseForm; showSemesterForm = false"
-              class="rounded-md bg-brand-600 px-3 py-1.5 text-sm text-white transition-colors hover:bg-brand-700">
-        新建课程
-      </button>
-    </div>
-  </div>
-
-  <p x-show="error" x-text="error" x-cloak
-     class="mb-4 rounded bg-red-50 px-3 py-2 text-sm text-red-600"></p>
-
-  {# 新建学期 #}
-  <div x-show="showSemesterForm" x-cloak
-       class="mb-4 flex items-center gap-2 rounded-card border border-slate-200 bg-white p-4 shadow-card">
-    <input type="text" x-model="semesterName" placeholder="学期名称，如 2025 秋"
-           class="flex-1 rounded-md border border-slate-300 px-3 py-2 text-sm transition-colors focus:border-brand-500 focus:outline-none">
-    <button @click="createSemester()" :disabled="loading"
-            class="rounded-md bg-brand-600 px-4 py-2 text-sm text-white transition-colors hover:bg-brand-700 disabled:opacity-50">
-      创建
+  {% call page_header('个人知识库',
+                      subtitle='学期 → 课程 → 文档三级私有空间 · 上传解析、AI 问答与公共库投稿进度追踪',
+                      icon='folder-lines',
+                      eyebrow='私有学习知识岛屿') %}
+    <a href="/library/review" class="btn btn-secondary btn-sm">
+      {{ icon('sparkles', 'h-4 w-4') }}
+      <span>复习工具</span>
+    </a>
+    <button type="button" @click="showSemesterForm = !showSemesterForm; showCourseForm = false" class="btn btn-ghost btn-sm">新建学期</button>
+    <button type="button" @click="showCourseForm = !showCourseForm; showSemesterForm = false" class="btn btn-primary btn-sm">
+      {{ icon('plus', 'h-4 w-4') }}
+      <span>新建课程</span>
     </button>
+  {% endcall %}
+
+  {# 顶部紧凑 4 格琉璃指标卡 #}
+  <section class="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-4" aria-label="个人知识库概览">
+    <div class="glass-card p-4">
+      <p class="flex items-center gap-1.5 text-xs font-medium text-muted">{{ icon('book-open', 'h-3.5 w-3.5 text-brand') }}<span>个人课程</span></p>
+      <p class="mt-1 font-display text-2xl font-extrabold text-primary num">{{ ns.courses }}</p>
+    </div>
+    <div class="glass-card p-4">
+      <p class="flex items-center gap-1.5 text-xs font-medium text-muted">{{ icon('file-text', 'h-3.5 w-3.5 text-brand') }}<span>上传资料</span></p>
+      <p class="mt-1 font-display text-2xl font-extrabold text-brand num">{{ ns.docs }}</p>
+    </div>
+    <div class="glass-card p-4">
+      <p class="flex items-center gap-1.5 text-xs font-medium text-muted">{{ icon('check-circle', 'h-3.5 w-3.5 text-brand') }}<span>已解析就绪</span></p>
+      <p class="mt-1 font-display text-2xl font-extrabold text-primary num">{{ ns.parsed }}</p>
+    </div>
+    <div class="glass-card p-4">
+      <p class="flex items-center gap-1.5 text-xs font-medium text-muted">{{ icon('upload', 'h-3.5 w-3.5 text-accent-strong') }}<span>公共库投稿</span></p>
+      <p class="mt-1 font-display text-2xl font-extrabold text-accent-strong num">{{ ns.submitted }}</p>
+    </div>
+  </section>
+
+  <p x-show="error" x-text="error" x-cloak role="alert" class="status-danger mb-4"></p>
+
+  <div x-show="showSemesterForm" x-cloak class="glass-card mb-5 flex flex-wrap items-center gap-2 p-4">
+    <label for="new-semester" class="sr-only">学期名称</label>
+    <input id="new-semester" type="text" x-model="semesterName" placeholder="学期名称，如 2026 春" class="input-base min-w-0 flex-1">
+    <button type="button" @click="createSemester()" :disabled="loading" class="btn btn-primary">创建学期</button>
   </div>
 
-  {# 新建课程（选学期） #}
-  <div x-show="showCourseForm" x-cloak
-       class="mb-4 space-y-2 rounded-card border border-slate-200 bg-white p-4 shadow-card">
+  <div x-show="showCourseForm" x-cloak class="glass-card mb-5 space-y-3 p-4">
     <div class="flex flex-wrap items-center gap-2">
-      <input type="text" x-model="courseName" placeholder="课程名称，如 数据结构"
-             class="flex-1 rounded-md border border-slate-300 px-3 py-2 text-sm transition-colors focus:border-brand-500 focus:outline-none">
-      <select x-model="courseSemesterId"
-              class="rounded-md border border-slate-300 px-3 py-2 text-sm transition-colors focus:border-brand-500 focus:outline-none">
+      <label for="new-course" class="sr-only">课程名称</label>
+      <input id="new-course" type="text" x-model="courseName" placeholder="课程名称，如 数据结构" class="input-base min-w-0 flex-1">
+      <label for="course-semester-select" class="sr-only">所属学期</label>
+      <select id="course-semester-select" x-model="courseSemesterId" class="input-base !w-auto">
         <option value="">不分组</option>
-        {% for s in semesters %}
-        <option value="{{ s.id }}">{{ s.name }}</option>
-        {% endfor %}
+        {% for s in semesters %}<option value="{{ s.id }}">{{ s.name }}</option>{% endfor %}
       </select>
-      <button @click="createCourse()" :disabled="loading"
-              class="rounded-md bg-brand-600 px-4 py-2 text-sm text-white transition-colors hover:bg-brand-700 disabled:opacity-50">
-        创建
-      </button>
+      <button type="button" @click="createCourse()" :disabled="loading" class="btn btn-primary">创建课程</button>
     </div>
-    <input type="text" x-model="courseDesc" placeholder="课程简介（选填）"
-           class="w-full rounded-md border border-slate-300 px-3 py-2 text-sm transition-colors focus:border-brand-500 focus:outline-none">
+    <label for="new-course-desc" class="sr-only">课程简介</label>
+    <input id="new-course-desc" type="text" x-model="courseDesc" placeholder="课程简介（选填）" class="input-base">
   </div>
 
   {% if not semester_groups and not uncategorized %}
-  {# 空状态引导：上传前需先有一门课程，CTA 直接展开新建课程表单 #}
-  <div class="rounded-card border border-dashed border-slate-300 bg-white py-16 text-center shadow-card">
-    <svg class="mx-auto h-12 w-12 text-slate-300" fill="none" stroke="currentColor" stroke-width="1.5"
-         viewBox="0 0 24 24" aria-hidden="true">
-      <path stroke-linecap="round" stroke-linejoin="round"
-            d="M12 6.25v11.5m0-11.5C10.83 5.06 8.98 4.5 6.75 4.5c-1.32 0-2.58.22-3.75.62v13.13c1.17-.4 2.43-.62 3.75-.62 2.23 0 4.08.56 5.25 1.75m0-11.5c1.17-1.19 3.02-1.75 5.25-1.75 1.32 0 2.58.22 3.75.62v13.13c-1.17-.4-2.43-.62-3.75-.62-2.23 0-4.08.56-5.25 1.75"/>
-    </svg>
-    <p class="mt-4 text-slate-600">你的知识库还是空的</p>
-    <p class="mt-1 text-sm text-slate-400">
-      先创建一门课程，再上传课件 / 教材，解析完成后即可开始 AI 问答。
-    </p>
-    <button @click="showCourseForm = true; showSemesterForm = false"
-            class="mt-5 rounded-md bg-brand-600 px-5 py-2.5 text-sm text-white transition-colors hover:bg-brand-700">
-      上传第一份资料
-    </button>
+  <div id="library-empty" class="empty-state glass-card py-14">
+    {{ illo('shelf', 'mx-auto w-16 h-16 sm:w-20 sm:h-20') }}
+    <p class="mt-4 text-base font-semibold text-primary">你的知识库还是空的</p>
+    <p class="mt-1.5 text-sm text-muted">先创建一门课程，再上传课件或教材，解析完成后即可开启 AI 问答与自测。</p>
+    <button type="button" @click="showCourseForm = true; showSemesterForm = false" class="btn btn-primary mt-5">创建课程并上传</button>
   </div>
   {% endif %}
 
-  {# 学期分组 #}
+  <div id="semester-groups">
   {% for group in semester_groups %}
-  <section class="mb-8">
-    <h2 class="mb-3 flex items-center gap-2 text-lg font-semibold text-slate-700">
-      {{ group.semester.name }}
-      <span class="text-xs font-normal text-slate-400">{{ group.courses|length }} 门课程</span>
+  <section class="mb-8" id="sem-section-{{ group.semester.id }}">
+    <h2 class="mb-3 flex items-center gap-2 text-lg font-bold text-primary">
+      <span>{{ group.semester.name }}</span>
+      <span class="badge badge-slate num" data-course-count="{{ group.semester.id }}">{{ group.courses|length }} 门课程</span>
     </h2>
-    {% if group.courses %}
-    <div class="grid items-start gap-4 md:grid-cols-2">
+    <div class="grid items-start gap-4 md:grid-cols-2" id="course-grid-{{ group.semester.id }}">
       {% for item in group.courses %}{{ course_card(item, resource_map) }}{% endfor %}
+      {% if not group.courses %}<p data-empty-hint class="text-sm text-muted">该学期暂无课程，点击右上角「新建课程」添加。</p>{% endif %}
     </div>
-    {% else %}
-    <p class="text-sm text-slate-400">该学期暂无课程，点击右上角「新建课程」添加。</p>
-    {% endif %}
   </section>
   {% endfor %}
+  </div>
 
-  {# 未分组课程 #}
-  {% if uncategorized %}
-  <section class="mb-8">
-    <h2 class="mb-3 text-lg font-semibold text-slate-700">未分组</h2>
-    <div class="grid items-start gap-4 md:grid-cols-2">
+  <section class="mb-8 {% if not uncategorized %}hidden{% endif %}" id="sem-section-none">
+    <h2 class="mb-3 text-lg font-bold text-primary">未分组课程</h2>
+    <div class="grid items-start gap-4 md:grid-cols-2" id="course-grid-none">
       {% for item in uncategorized %}{{ course_card(item, resource_map) }}{% endfor %}
     </div>
   </section>
-  {% endif %}
 
-  {# 投稿到公共库 modal：标题 / 简介 / 目标课程 / 章节 #}
-  <div x-show="submitOpen" x-cloak
-       class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4"
-       @keydown.escape.window="submitOpen = false">
-    <div class="w-full max-w-lg animate-fade-up rounded-card bg-white p-5 shadow-lift" @click.outside="submitOpen = false">
-      <h2 class="text-base font-semibold text-slate-800">投稿到公共库</h2>
-      <p class="mt-1 text-xs text-slate-400">投稿后进入自动预检与三级审核，通过后全站可见。</p>
-
-      <p x-show="submitError" x-text="submitError" x-cloak
-         class="mt-3 rounded bg-red-50 px-3 py-2 text-sm text-red-600"></p>
-      <p x-show="submitDone" x-cloak
-         class="mt-3 rounded bg-emerald-50 px-3 py-2 text-sm text-emerald-700">已提交审核（页面即将刷新）</p>
-
-      <label class="mt-4 block text-xs font-medium text-slate-500">标题</label>
-      <input type="text" x-model="submitTitle" maxlength="128"
-             class="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm transition-colors focus:border-brand-500 focus:outline-none">
-
-      <label class="mt-3 block text-xs font-medium text-slate-500">简介（选填）</label>
-      <textarea x-model="submitDesc" rows="3" maxlength="512"
-                placeholder="资料内容、适用场景的简要说明"
-                class="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm transition-colors focus:border-brand-500 focus:outline-none"></textarea>
-
-      <label class="mt-3 block text-xs font-medium text-slate-500">目标公共课程</label>
-      <select x-model="submitCourseId" @change="loadChapters()"
-              class="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm transition-colors focus:border-brand-500 focus:outline-none">
+  <div x-show="submitOpen" x-cloak x-ref="submitModal" role="dialog" aria-modal="true" aria-labelledby="submit-modal-title"
+       class="fixed inset-0 z-50 flex items-center justify-center modal-backdrop p-4 animate-fade-in">
+    <form @submit.prevent="submitResource()" data-lenis-prevent
+          class="modal-panel glass-elevated w-full max-w-lg animate-scale-in rounded-2xl p-5 sm:p-6" :aria-busy="loading">
+      <h2 id="submit-modal-title" class="text-base font-bold text-primary">投稿到公共库</h2>
+      <p class="mt-1 text-xs text-muted">投稿依次经过预检、协审、终审；通过后在公共课程空间上架。</p>
+      <p x-show="submitError" x-text="submitError" x-cloak role="alert" class="status-danger mt-3 text-xs"></p>
+      <label for="submit-title" class="field-label mt-4 block">标题</label>
+      <input id="submit-title" type="text" x-model="submitTitle" maxlength="128" required class="input-base mt-1">
+      <label for="submit-desc" class="field-label mt-3 block">简介（选填）</label>
+      <textarea id="submit-desc" x-model="submitDesc" rows="3" maxlength="512" placeholder="资料内容、适用场景的简要说明" class="input-base mt-1"></textarea>
+      <label for="submit-course" class="field-label mt-3 block">目标公共课程</label>
+      <select id="submit-course" x-model="submitCourseId" @change="loadChapters()" required class="input-base mt-1">
         <option value="">请选择课程</option>
-        <template x-for="g in courseGroups" :key="g.major">
-          <optgroup :label="g.major">
-            <template x-for="c in g.items" :key="c.id">
-              <option :value="c.id" x-text="c.name"></option>
-            </template>
-          </optgroup>
-        </template>
+        <template x-for="g in courseGroups" :key="g.major"><optgroup :label="g.major">
+          <template x-for="c in g.items" :key="c.id"><option :value="c.id" x-text="c.name"></option></template>
+        </optgroup></template>
       </select>
-
-      <label class="mt-3 block text-xs font-medium text-slate-500">挂载章节（选填）</label>
-      <select x-model="submitChapterId" :disabled="!submitCourseId"
-              class="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm transition-colors focus:border-brand-500 focus:outline-none disabled:opacity-50">
+      <label for="submit-chapter" class="field-label mt-3 block">挂载章节（选填）</label>
+      <select id="submit-chapter" x-model="submitChapterId" :disabled="!submitCourseId" class="input-base mt-1 disabled:opacity-50">
         <option value="">不指定章节</option>
-        <template x-for="ch in submitChapters" :key="ch.id">
-          <option :value="ch.id" x-text="ch.label"></option>
-        </template>
+        <template x-for="ch in submitChapters" :key="ch.id"><option :value="ch.id" x-text="ch.label"></option></template>
       </select>
-
       <div class="mt-5 flex justify-end gap-2">
-        <button @click="submitOpen = false"
-                class="rounded-md border border-slate-300 px-4 py-2 text-sm text-slate-600 transition-colors hover:bg-slate-100">
-          取消
-        </button>
-        <button @click="submitResource()" :disabled="loading || submitDone"
-                class="rounded-md bg-brand-600 px-4 py-2 text-sm text-white transition-colors hover:bg-brand-700 disabled:opacity-50">
-          提交投稿
-        </button>
+        <button type="button" @click="submitOpen = false" :disabled="loading" class="btn btn-ghost">取消</button>
+        <button type="submit" :disabled="loading" :class="{'btn-loading': loading}" class="btn btn-primary" x-text="loading ? '提交中…' : '提交投稿'"></button>
       </div>
-    </div>
+    </form>
   </div>
 </div>
+
+<template id="library-course-tpl">
+  <div class="glass-card p-5 sm:p-6">
+    <div class="flex flex-wrap items-center gap-2.5">
+      <h3 class="font-display text-card-title text-primary" data-role="name"></h3>
+      <span class="badge badge-slate num" data-doc-count="">0 份资料</span>
+      <div class="ml-auto flex flex-wrap items-center gap-2 text-xs">
+        <a data-slot="chat" href="#" class="btn btn-secondary btn-sm">AI 问答</a>
+        <a data-slot="review" href="#" class="btn btn-ghost btn-sm">复习工具</a>
+        <button type="button" data-slot="chapter-toggle" class="btn btn-ghost btn-sm">添加章节</button>
+        <button type="button" data-slot="upload-toggle" class="btn btn-primary btn-sm">上传资料</button>
+      </div>
+    </div>
+    <div data-slot="chapter-list" class="mt-3 flex flex-wrap items-center gap-1.5"></div>
+    <div data-slot="chapter-form" x-cloak class="mt-3 flex items-center gap-2 rounded-xl bg-surface-inset p-3">
+      <label class="sr-only">章节标题</label>
+      <input data-slot="chapter-title" type="text" x-model="chapterTitle" placeholder="章节标题" class="input-base flex-1 !py-1.5">
+      <button type="button" data-slot="chapter-add" :disabled="loading" class="btn btn-primary btn-sm">添加</button>
+    </div>
+    <div data-slot="upload-form" x-cloak class="upload-pod mt-3.5 p-4 text-center sm:p-5" @dragover.prevent @dragleave.prevent="draggingCourse = null">
+      <label class="block cursor-pointer text-sm font-semibold text-brand">拖拽文件到这里，或选择文件</label>
+      <input data-slot="file-input" type="file" accept=".pdf,.pptx,.docx,.md,.markdown" class="mt-2 block w-full text-xs text-muted">
+      <p class="mt-2 text-xs text-muted">支持 PDF、PPTX、DOCX、Markdown，单文件不超过 50MB；旧 .doc/.ppt 请先另存为新格式。</p>
+      <button type="button" data-slot="upload-button" class="btn btn-primary btn-sm mt-3">开始上传</button>
+      <span x-show="uploading" class="ml-2 text-xs font-semibold text-brand num" x-text="'上传 ' + uploadProgress + '%'"></span>
+      <progress x-show="uploading" max="100" :value="uploadProgress" class="zy-progress mt-3"></progress>
+    </div>
+    <ul class="mt-3 divide-y divide-default"><template data-slot="pending-list" :key="d.id">
+      <li :id="'document-' + d.id" class="flex scroll-mt-24 flex-col gap-1.5 py-3 text-sm">
+        <span class="min-w-0 truncate font-medium text-primary" x-text="d.file_name"></span>
+        <div class="flex flex-wrap items-center gap-2 text-xs">
+          <span class="badge" :class="statusClass(d.status)" x-text="statusLabel(d.status)"></span>
+          <span x-show="submitted[d.id]" x-cloak class="badge badge-slate">预检中</span>
+          <span class="text-muted">刚刚</span>
+        </div>
+        <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+          <a x-show="d.status === 'parsed'" :href="'/documents/' + d.id + '/source'" class="font-medium text-brand hover:underline">原文溯源</a>
+          <button type="button" x-show="d.status === 'parsed' && !submitted[d.id]" @click="openSubmit(d.id, d.file_name)" class="font-medium text-brand hover:underline">投稿到公共库</button>
+          <button type="button" x-show="submitted[d.id]" @click="retrySubmission(d.id)" class="font-medium text-brand hover:underline">重试预检</button>
+          <button type="button" data-slot="reupload" x-show="d.status === 'failed'" class="font-semibold text-danger hover:underline">选择同文件重传</button>
+          <button type="button" x-show="d.poll_error" @click="resumePolling(d.id)" class="font-medium text-brand hover:underline">继续检查</button>
+        </div>
+        <p x-show="d.status === 'failed'" x-text="d.parse_error || '解析失败，请选择同文件重传'" role="alert" class="status-danger text-xs"></p>
+        <p x-show="d.poll_error" x-text="d.poll_error" role="alert" class="text-xs text-warning"></p>
+      </li>
+    </template></ul>
+  </div>
+</template>
 {% endblock %}

@@ -3,8 +3,8 @@
 由 ARQ cron 定时扫描（见 workers/settings.py）：stage='co_review' 且进入协审
 超过平台配置 review_co_timeout_hours（缺省回落 .env 默认值）的任务，
 未提交意见的旧指派视为超时，
-重新指派补足到 2 人（已提交意见者保留）；找不到新协审员且无已提交意见时，
-按 v0.4 既定兜底策略直送管理员终审（与 workflow.apply_precheck_result 一致）。
+重新指派补足到 2 人（已提交意见者保留）；找不到新协审员时，
+按既定兜底策略直送管理员终审（保留已提交意见者，与 workflow/API 一致）。
 """
 
 import logging
@@ -111,13 +111,19 @@ async def review_timeout_scan(ctx: dict) -> dict:
         deadline = co_review_deadline(now, timeout_hours)
         tasks = (
             await session.execute(
-                select(ReviewTask).where(
+                select(ReviewTask)
+                .where(
                     ReviewTask.stage == "co_review",
                     ReviewTask.created_at < deadline,
                 )
+                .with_for_update()
             )
         ).scalars().all()
         for task in tasks:
+            if task.stage != "co_review" or not is_co_overdue(
+                task.created_at, now, timeout_hours
+            ):
+                continue
             voted_ids = await _voted_reviewer_ids(session, task.id)
             old_ids = task.assignee_ids or []
             timed_out = [uid for uid in old_ids if uid not in set(voted_ids)]
@@ -133,7 +139,10 @@ async def review_timeout_scan(ctx: dict) -> dict:
                 if needed > 0
                 else []
             )
-            if not new_ids and not keep:
+            if not new_ids:
+                # 无新协审员可指派：即使已有部分意见也直送终审，避免只剩 1 名
+                # 已投票协审员时任务永久停留在 co_review（v1.4 复核修正）。
+                task.assignee_ids = keep
                 await _escalate_to_final(session, task, resource)
                 escalated += 1
                 continue

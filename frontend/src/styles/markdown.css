@@ -1,0 +1,272 @@
+/* Markdown 正文排版、KaTeX 公式防溢出、代码块顶栏与双主题代码高亮 */
+.md-body {
+  max-width: 48rem;
+  line-height: 1.85;
+  color: var(--text-secondary);
+  word-break: break-word;
+  overflow-wrap: anywhere;
+}
+
+.md-body > :first-child { margin-top: 0; }
+.md-body > :last-child { margin-bottom: 0; }
+
+.md-body h1,
+.md-body h2,
+.md-body h3,
+.md-body h4,
+.md-body h5,
+.md-body h6 {
+  margin: 1.15em 0 0.5em;
+  font-weight: 700;
+  color: var(--text-primary);
+  line-height: 1.4;
+}
+
+.md-body h1 { font-size: 1.375rem; }
+.md-body h2 { font-size: 1.2rem; }
+.md-body h3 { font-size: 1.0625rem; }
+.md-body h4,
+.md-body h5,
+.md-body h6 { font-size: 0.9375rem; }
+
+.md-body p { margin: 0.7em 0; }
+
+.md-body ul,
+.md-body ol {
+  margin: 0.55em 0;
+  padding-left: 1.5em;
+}
+
+.md-body ul { list-style: disc; }
+.md-body ol { list-style: decimal; }
+.md-body li { margin: 0.3em 0; }
+.md-body li > ul,
+.md-body li > ol { margin: 0.25em 0; }
+
+.md-body a {
+  color: var(--brand-soft-text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.md-body a:hover {
+  color: var(--brand-bright);
+}
+
+.md-body blockquote {
+  margin: 0.9em 0;
+  padding: 0.4em 0.9em;
+  border-left: 3px solid var(--brand-bright);
+  border-radius: 0 0.5rem 0.5rem 0;
+  background: var(--surface-inset);
+  color: var(--text-secondary);
+}
+
+.md-body code {
+  padding: 0.12em 0.4em;
+  border-radius: 0.375rem;
+  background: var(--surface-inset);
+  color: var(--text-primary);
+  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.85em;
+}
+
+.md-body pre {
+  margin: 0.85em 0;
+  padding: 0.95rem 1.05rem;
+  border: 1px solid var(--border-default);
+  border-radius: 0.75rem;
+  background: var(--hljs-bg);
+  color: var(--hljs-fg);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  line-height: 1.65;
+}
+
+.md-body pre code {
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 0.8125rem;
+}
+
+.code-block-wrap {
+  margin: 0.9em 0;
+  border: 1px solid var(--border-default);
+  border-radius: 0.875rem;
+  background: var(--hljs-bg);
+  box-shadow: var(--shadow-card);
+  overflow: hidden;
+}
+
+.code-block-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.375rem 0.875rem;
+  border-bottom: 1px solid var(--border-default);
+  background: var(--surface-inset);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+.code-block-lang {
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+
+.code-block-copy {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-height: 1.75rem;
+  padding: 0.125rem 0.5rem;
+  border-radius: 0.375rem;
+  border: 1px solid var(--border-default);
+  background: var(--surface-raised);
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+  cursor: pointer;
+  transition: border-color var(--motion-fast), color var(--motion-fast), background-color var(--motion-fast);
+}
+
+.code-block-copy:hover {
+  border-color: var(--brand-soft-border);
+  color: var(--brand-soft-text);
+}
+
+.code-block-copy.is-copied {
+  border-color: var(--success-border);
+  background: var(--success-soft);
+  color: var(--success-text);
+}
+
+.code-block-wrap pre {
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+}
+
+.md-body hr {
+  margin: 1.15em 0;
+  border: 0;
+  border-top: 1px solid var(--border-default);
+}
+
+.md-body table {
+  margin: 0.85em 0;
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875em;
+}
+
+.md-body th,
+.md-body td {
+  padding: 0.45em 0.75em;
+  border: 1px solid var(--border-default);
+  text-align: left;
+}
+
+.md-body th {
+  background: var(--surface-inset);
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+/* KaTeX 数学公式容器自适应 */
+.md-body .katex {
+  color: var(--text-primary);
+  font-size: 1.04em;
+}
+
+.md-body .katex-display {
+  margin: 0.9em 0;
+  padding: 0.65rem 0.75rem;
+  border-radius: 0.625rem;
+  background: var(--surface-inset);
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+}
+
+/* 行内引用联动角标 */
+.cite-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.35rem;
+  min-height: 1.35rem;
+  margin-inline: 0.15rem;
+  padding: 0 0.35rem;
+  border-radius: 9999px;
+  border: 1px solid var(--brand-soft-border);
+  background: var(--brand-soft);
+  color: var(--brand-soft-text);
+  font-family: "JetBrains Mono", monospace;
+  font-size: 0.7rem;
+  font-weight: 600;
+  line-height: 1;
+  vertical-align: super;
+  cursor: pointer;
+}
+
+.cite-pill:hover,
+.cite-pill:focus-visible {
+  border-color: var(--accent-border);
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+
+/* 双主题 highlight.js 令牌着色 */
+.hljs { color: var(--hljs-fg); background: var(--hljs-bg); }
+.hljs-doctag,
+.hljs-keyword,
+.hljs-meta .hljs-keyword,
+.hljs-template-tag,
+.hljs-template-variable,
+.hljs-type,
+.hljs-variable.language_ { color: var(--hljs-kw); }
+.hljs-title,
+.hljs-title.class_,
+.hljs-title.class_.inherited__,
+.hljs-title.function_ { color: var(--hljs-fn); }
+.hljs-attr,
+.hljs-attribute,
+.hljs-literal,
+.hljs-meta,
+.hljs-number,
+.hljs-operator,
+.hljs-selector-attr,
+.hljs-selector-class,
+.hljs-selector-id,
+.hljs-variable { color: var(--hljs-num); }
+.hljs-meta .hljs-string,
+.hljs-regexp,
+.hljs-string { color: var(--hljs-str); }
+.hljs-built_in,
+.hljs-symbol { color: var(--accent); }
+.hljs-code,
+.hljs-comment,
+.hljs-formula { color: var(--hljs-cmt); font-style: italic; }
+.hljs-name,
+.hljs-quote,
+.hljs-selector-pseudo,
+.hljs-selector-tag { color: var(--hljs-tag); }
+.hljs-subst { color: var(--hljs-fg); }
+.hljs-section { color: var(--hljs-num); font-weight: 700; }
+.hljs-bullet { color: var(--accent); }
+.hljs-emphasis { font-style: italic; }
+.hljs-strong { font-weight: 700; }
+.hljs-addition { color: var(--hljs-add); background-color: var(--hljs-add-bg); }
+.hljs-deletion { color: var(--hljs-del); background-color: var(--hljs-del-bg); }
+
+@media (max-width: 767px) {
+  .md-body { max-width: 100%; }
+}

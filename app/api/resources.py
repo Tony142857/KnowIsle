@@ -15,9 +15,12 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import any_, func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.embeddings import get_embedding
+from app.core.indexing import EMBED_BATCH as _EMBED_BATCH
+from app.core.indexing import index_document_chunks, invalidate_document_index
 from app.core.retrieval.fine import invalidate_bm25
 from app.identity.growth import download_share, grant_score
 from app.identity.rbac import get_current_user
@@ -33,8 +36,7 @@ from app.storage.models import (
     ReviewTask,
     User,
 )
-from app.storage.vector_store import COLLECTION_PERSONAL, get_vector_store
-from app.workers.parse_worker import _EMBED_BATCH, build_chunk_meta
+from app.storage.vector_store import get_vector_store
 
 logger = logging.getLogger(__name__)
 
@@ -55,6 +57,7 @@ def _resource_item(resource: Resource, file_type: str, nickname: str) -> dict:
         "download_count": resource.download_count,
         "fav_count": resource.fav_count,
         "download_cost": resource.download_cost,
+        "approved_at": resource.approved_at,  # §20.5 B3：上架时间（存量数据为 None）
         "created_at": resource.created_at,
     }
 
@@ -84,6 +87,14 @@ async def _get_public_copy(db: AsyncSession, doc: Document) -> Document | None:
     ).scalars().first()
 
 
+async def _office_preview_key(db: AsyncSession, doc: Document) -> str | None:
+    """优先使用投稿阶段生成的 personal 原件预览，兼容旧 public 副本产物。"""
+    if doc.preview_key:
+        return doc.preview_key
+    public_doc = await _get_public_copy(db, doc)
+    return public_doc.preview_key if public_doc is not None else None
+
+
 @router.get("", include_in_schema=False)  # 兼容无尾斜杠（nginx 反代下 307 会丢失端口）
 @router.get("/")
 async def list_resources(
@@ -95,8 +106,12 @@ async def list_resources(
     page: Annotated[int, Query(ge=1)] = 1,
     size: Annotated[int, Query(ge=1, le=50)] = 20,
 ):
-    """公共库资源检索：仅已上架，按课程/章节过滤、标题模糊搜索，created_at 倒序分页。"""
-    conditions = [Resource.review_status == "approved"]
+    """公共库资源检索：仅 active 课程的已上架资源，支持过滤、搜索与分页。"""
+    conditions = [
+        Resource.review_status == "approved",
+        Course.scope == "public",
+        Course.status == "active",
+    ]
     if course_id is not None:
         conditions.append(Resource.course_id == course_id)
     if chapter_id is not None:
@@ -104,13 +119,19 @@ async def list_resources(
     if q:
         conditions.append(Resource.title.ilike(f"%{escape_like(q)}%", escape="\\"))
     total = (
-        await db.execute(select(func.count()).select_from(Resource).where(*conditions))
+        await db.execute(
+            select(func.count())
+            .select_from(Resource)
+            .join(Course, Course.id == Resource.course_id)
+            .where(*conditions)
+        )
     ).scalar_one()
     rows = (
         await db.execute(
             select(Resource, Document.file_type, User.nickname)
             .join(Document, Document.id == Resource.document_id)
             .join(User, User.id == Resource.uploader_id)
+            .join(Course, Course.id == Resource.course_id)
             .where(*conditions)
             .order_by(Resource.created_at.desc(), Resource.id.desc())
             .offset((page - 1) * size)
@@ -126,13 +147,22 @@ async def list_resources(
 async def _get_visible_resource(
     db: AsyncSession, resource_id: int, user: User
 ) -> Resource:
-    """资源可见性：approved 任何登录用户 / 本人投稿 / admin，其余 404（§3.2）。"""
+    """资源可见性：active 课程的 approved / 本人投稿 / admin，其余 404。"""
     resource = await db.get(Resource, resource_id)
-    if resource is None or (
-        resource.review_status != "approved"
-        and resource.uploader_id != user.id
-        and user.role != "admin"
-    ):
+    if resource is None:
+        raise HTTPException(status_code=404, detail="Not Found")
+    if resource.review_status == "approved":
+        course = await db.get(Course, resource.course_id)
+        if (
+            user.role != "admin"
+            and (
+                course is None
+                or course.scope != "public"
+                or course.status != "active"
+            )
+        ):
+            raise HTTPException(status_code=404, detail="Not Found")
+    elif resource.uploader_id != user.id and user.role != "admin":
         raise HTTPException(status_code=404, detail="Not Found")
     return resource
 
@@ -157,8 +187,7 @@ async def get_resource(
     ).scalar_one_or_none()
     preview_available = doc.file_type in ("pdf_textbook", "markdown")
     if not preview_available:
-        public_doc = await _get_public_copy(db, doc)
-        preview_available = public_doc is not None and public_doc.preview_key is not None
+        preview_available = await _office_preview_key(db, doc) is not None
     return {
         **_resource_item(resource, doc.file_type, uploader.nickname),
         "preview_available": preview_available,
@@ -183,6 +212,10 @@ async def preview_resource(
     resource = await db.get(Resource, resource_id)
     if resource is None:
         raise HTTPException(status_code=404, detail="Not Found")
+    if resource.review_status == "approved" and user.role != "admin":
+        course = await db.get(Course, resource.course_id)
+        if course is None or course.scope != "public" or course.status != "active":
+            raise HTTPException(status_code=404, detail="Not Found")
     allowed = (
         resource.review_status == "approved"
         or resource.uploader_id == user.id
@@ -215,8 +248,7 @@ async def preview_resource(
             media_type=media_type,
             headers=await _stream_headers(doc.storage_key, "inline"),
         )
-    public_doc = await _get_public_copy(db, doc)
-    preview_key = public_doc.preview_key if public_doc is not None else None
+    preview_key = await _office_preview_key(db, doc)
     if not preview_key:
         raise HTTPException(status_code=409, detail="预览生成中")
     return StreamingResponse(
@@ -234,14 +266,15 @@ async def download_resource(
 ):
     """下载原件：仅已上架（本人/admin 同）；计分与流式返回在同一事务前完成。
 
-    download_cost>0：扣下载者贡献分，其中 80%（download_share）分成给上传者；
+    download_cost>0：他人下载时扣下载者贡献分，其中 80%（download_share）分成给上传者；
+    上传者下载自己的资源不扣分、不分账；
     download_cost==0：他人下载给上传者「被下载 +1」奖励，同一用户对同一资源
     仅首次计入（Redis 去重），上传者每日上限 20 分（Redis 故障跳过奖励不阻塞下载）。
     """
-    resource = await db.get(Resource, resource_id)
-    if resource is None or resource.review_status != "approved":
+    resource = await _get_visible_resource(db, resource_id, user)
+    if resource.review_status != "approved":
         raise HTTPException(status_code=404, detail="Not Found")
-    if resource.download_cost > 0:
+    if resource.uploader_id != user.id and resource.download_cost > 0:
         # 行锁串行化并发下载的扣分判定，防并发透支（镜像 posts.py 悬赏托管写法）：
         # user 已被 get_current_user 加载进身份映射，必须 populate_existing=True
         # 强制发出 SELECT ... FOR UPDATE，否则 session.get 直接命中缓存、行锁不生效；
@@ -254,14 +287,14 @@ async def download_resource(
         await grant_score(
             db, user.id, -resource.download_cost, "download_cost", "resource", resource.id
         )
-        if resource.uploader_id != user.id:
-            share = download_share(resource.download_cost)
-            if share > 0:
-                await grant_score(
-                    db, resource.uploader_id, share, "download_share",
-                    "resource", resource.id, course_id=resource.course_id,
-                )
+        share = download_share(resource.download_cost)
+        if share > 0:
+            await grant_score(
+                db, resource.uploader_id, share, "download_share",
+                "resource", resource.id, course_id=resource.course_id,
+            )
     elif resource.uploader_id != user.id:
+        reward = 0
         try:
             redis = get_redis()
             first = await redis.sadd(f"knowisle:dled:{resource.id}", str(user.id))
@@ -271,15 +304,21 @@ async def download_resource(
                 count = await redis.incr(cap_key)
                 if count == 1:
                     await redis.expire(cap_key, 172800)  # 2 天，覆盖跨日边界
-                if count <= 20:
-                    await grant_score(
-                        db, resource.uploader_id, 1, "download_reward",
-                        "resource", resource.id, course_id=resource.course_id,
-                    )
+                reward = int(count <= 20)
         except Exception:
             logger.warning(
-                "免费下载奖励跳过（Redis 不可用）resource_id=%s", resource.id, exc_info=True
+                "免费下载奖励资格检查失败（Redis 不可用）resource_id=%s", resource.id, exc_info=True
             )
+        if reward:
+            await grant_score(
+                db, resource.uploader_id, 1, "download_reward",
+                "resource", resource.id, course_id=resource.course_id,
+            )
+    # §20.5 B1：下载计数加行锁串行化并发自增；锁序与上方扣分一致（users 行 → resources 行），
+    # populate_existing 强制发出 SELECT ... FOR UPDATE（不命中身份映射缓存）
+    resource = await db.get(
+        Resource, resource_id, with_for_update=True, populate_existing=True
+    )
     resource.download_count += 1
     await db.commit()
     doc = await db.get(Document, resource.document_id)
@@ -304,8 +343,8 @@ async def rate_resource(
     db: Annotated[AsyncSession, Depends(get_db)],
 ):
     """资源评分（1-5 星，一人一评，重复提交覆盖）；不能给自己的资源评分。"""
-    resource = await db.get(Resource, resource_id)
-    if resource is None or resource.review_status != "approved":
+    resource = await _get_visible_resource(db, resource_id, user)
+    if resource.review_status != "approved":
         raise HTTPException(status_code=404, detail="Not Found")
     if resource.uploader_id == user.id:
         raise HTTPException(status_code=422, detail="不能给自己的资源评分")
@@ -323,6 +362,22 @@ async def rate_resource(
                 user_id=user.id, resource_id=resource.id, stars=payload.stars
             )
         )
+        try:
+            await db.flush()
+        except IntegrityError:
+            # §20.5 B1：并发首评撞 (user_id, resource_id) 唯一约束 → rollback 后
+            # 走 update 路径（幂等覆盖语义），不出 500
+            await db.rollback()
+            existing = (
+                await db.execute(
+                    select(ResourceRating).where(
+                        ResourceRating.resource_id == resource_id,
+                        ResourceRating.user_id == user.id,
+                    )
+                )
+            ).scalar_one()
+            existing.stars = payload.stars
+            resource = await db.get(Resource, resource_id)  # rollback 后重取，避免过期属性
     else:
         existing.stars = payload.stars
     await db.flush()
@@ -410,8 +465,8 @@ async def clone_resource(
       per_d{新id}_{seq:05d} → 批量重 embed 写 chunks_personal（metadata 复用
       parse_worker.build_chunk_meta），commit 后 201 cloned=true
     """
-    resource = await db.get(Resource, resource_id)
-    if resource is None or resource.review_status != "approved":
+    resource = await _get_visible_resource(db, resource_id, user)
+    if resource.review_status != "approved":
         raise HTTPException(status_code=404, detail="Not Found")
     src_doc = await db.get(Document, resource.document_id)
 
@@ -487,26 +542,17 @@ async def clone_resource(
         for seq, src in enumerate(src_chunks, start=1)
     ]
     if derived:
-        embedding = get_embedding()
-        vectors: list[list[float]] = []
-        for i in range(0, len(derived), _EMBED_BATCH):
-            vectors.extend(
-                await embedding.embed([d["content"] for d in derived[i : i + _EMBED_BATCH]])
-            )
-        store = get_vector_store()
-        collection = await store.get_or_create_collection(COLLECTION_PERSONAL)
-        await store.upsert(
-            collection,
-            ids=[d["chunk_id"] for d in derived],
-            embeddings=vectors,
-            metadatas=[build_chunk_meta(new_doc, d) for d in derived],
-            documents=[d["content"] for d in derived],
+        await index_document_chunks(
+            new_doc,
+            derived,
+            embedding=get_embedding(),
+            store=get_vector_store(),
+            batch_size=_EMBED_BATCH,
         )
         db.add_all(Chunk(**d) for d in derived)
     await db.commit()
     if derived:
-        # 克隆 chunks 已落库：失效目标个人课程 BM25 语料缓存（v0.9）
-        invalidate_bm25(course.id, "personal", user.id)
+        await invalidate_document_index(new_doc, invalidate_bm25)
     return JSONResponse(
         {"document_id": new_doc.id, "course_id": course.id, "cloned": True},
         status_code=201,

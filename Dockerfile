@@ -1,6 +1,17 @@
 # syntax=docker/dockerfile:1
-# 知屿应用镜像：app（Gunicorn+Uvicorn）与 worker（ARQ）共用同一镜像，仅启动命令不同（§15.2）
-# 基础镜像按 digest 钉死（= 当前已验证的 linux/amd64 python:3.12-slim 内容），保证团队构建逐字节一致
+# 知屿应用镜像：Stage 1 预编译前端 Tailwind CSS；Stage 2 应用（Gunicorn+Uvicorn）与 worker（ARQ）共用
+# 基础镜像均按 digest 钉死，保证团队构建一致
+
+FROM node:22-alpine@sha256:fe4f6d74e20370acb04ad889077d14d0f64a9c8ea6a42bc60cddf1e844699914 AS frontend-builder
+WORKDIR /build/frontend
+RUN npm config set registry https://registry.npmmirror.com
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY frontend/ ./
+COPY app/web/templates /build/app/web/templates
+COPY app/web/static/js /build/app/web/static/js
+RUN mkdir -p /build/app/web/static/dist && npm run build
+
 FROM python:3.12-slim@sha256:2f17fc044b579bab302c2e8054d3a686e2cb9a83de48e70534b94cd8ebbe06a9
 
 ENV PYTHONUNBUFFERED=1 \
@@ -40,6 +51,8 @@ RUN HF_ENDPOINT=https://hf-mirror.com python -c \
     "from sentence_transformers import SentenceTransformer; SentenceTransformer('BAAI/bge-small-zh-v1.5')"
 
 COPY . .
+COPY --from=frontend-builder /build/app/web/static/dist/app.css /srv/knowisle/app/web/static/dist/app.css
+COPY --from=frontend-builder /build/app/web/static/dist/fx.min.js /srv/knowisle/app/web/static/dist/fx.min.js
 
 # v1.0 安全收尾：应用以非 root 用户运行（app/worker 共用）；/srv/knowisle 整体归属 app
 RUN groupadd --system app \

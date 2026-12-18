@@ -35,7 +35,12 @@ SCORE_UPLOAD_APPROVED = 20  # 投稿终审通过
 LEVEL_THRESHOLDS = (0, 50, 150, 400, 1000, 2500)  # Lv1~Lv6 所需最低贡献分
 
 # 计入课程贡献榜的积分事件：资源类按 ref_id 归属课程，回答采纳经 comment→post 归属
-COURSE_RESOURCE_REASONS = ("upload_approved", "download_share", "download_reward")
+COURSE_RESOURCE_REASONS = (
+    "upload_approved",
+    "download_share",
+    "download_reward",
+    "download_cost",  # 付费下载支出：课程榜与 users.score 净值保持一致
+)
 COURSE_COMMENT_REASONS = ("answer_accepted",)
 
 

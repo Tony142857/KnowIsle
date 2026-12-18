@@ -1,26 +1,97 @@
-/* 管理后台交互（admin.html，v1.0 CSP 外置）。
- * adminApi/adminPost —— 统一 fetch 封装；majorImport / adminCourses / createCourse /
- * adminUsers / userRow / adminConfig / adminReports / adminDashboard —— 六个 Tab 的数据源。
- * 注意：本文件须在 Alpine 启动前执行（模板 head 块内同步加载，勿加 defer）。 */
+/* 管理后台交互（admin.html，v1.1 CSP 外置）。
+ * majorImport / adminCourses / createCourse / adminUsers / userRow / adminConfig /
+ * adminReports / adminDashboard —— 六个 Tab 的数据源。
+ * 注意：本文件须在 Alpine 启动前执行（模板 head 块内同步加载，勿加 defer）。
+ * v1.1：删除私有 adminApi/adminPost 封装（全站第三套），统一走 ZY.api；
+ * 保存 / 任命 / 裁决 / 处理成功均给 ZY.toast 反馈；时间统一 ZY.relTime（模板侧）。 */
 (function () {
   'use strict';
 
-  // 管理后台统一 fetch 封装：204 视为成功空响应，错误抛出 detail
-  async function adminApi(url, options) {
-    const resp = await fetch(url, options);
-    const data = resp.status === 204 ? {} : await resp.json().catch(() => ({}));
-    if (!resp.ok && resp.status !== 204) {
-      const detail = typeof data.detail === 'string' ? data.detail : JSON.stringify(data.detail);
-      throw new Error(detail || ('请求失败 ' + resp.status));
+  // ECharts 只在运营看板首次打开时加载（约 1MB），不在后台首屏阻塞其他 Tab。
+  let echartsLoading = null;
+  function ensureEcharts() {
+    if (window.echarts) return Promise.resolve(true);
+    if (!echartsLoading) {
+      echartsLoading = new Promise(function (resolve, reject) {
+        const script = document.createElement('script');
+        script.src = '/static/vendor/echarts-5.6.0.min.js';
+        script.async = true;
+        script.onload = function () { resolve(true); };
+        script.onerror = function () { reject(new Error('图表组件加载失败')); };
+        document.head.appendChild(script);
+      }).catch(function () {
+        echartsLoading = null;
+        return false;
+      });
     }
-    return data;
+    return echartsLoading;
   }
-  function adminPost(url, method, body) {
-    return adminApi(url, {
-      method: method,
-      headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify(body),
-    });
+
+  function adminTabs() {
+    const allowed = ['review', 'space', 'users', 'config', 'reports', 'dashboard'];
+    return {
+      tab: 'review',
+      init() {
+        const current = new URLSearchParams(window.location.search).get('tab');
+        this.tab = allowed.includes(current) ? current : 'review';
+        window.addEventListener('popstate', () => {
+          const tab = new URLSearchParams(window.location.search).get('tab');
+          this.tab = allowed.includes(tab) ? tab : 'review';
+          this.notify();
+        });
+        this.notify();
+      },
+      setTab(tab) {
+        if (!allowed.includes(tab)) return;
+        this.tab = tab;
+        const params = new URLSearchParams(window.location.search);
+        if (tab === 'review') params.delete('tab'); else params.set('tab', tab);
+        window.history.pushState({}, '', window.location.pathname + (params.toString() ? '?' + params : ''));
+        this.notify();
+        if (window.ZY.motion) ZY.motion.tabs(this.$el);
+      },
+      nextTab(direction) {
+        const index = allowed.indexOf(this.tab);
+        this.setTab(allowed[(index + direction + allowed.length) % allowed.length]);
+      },
+      firstTab() { this.setTab(allowed[0]); },
+      lastTab() { this.setTab(allowed[allowed.length - 1]); },
+      notify() { this.$nextTick(() => window.dispatchEvent(new CustomEvent('admin:tab', {detail: this.tab}))); },
+    };
+  }
+
+  // 管理后台首屏 KPI 概览：并发汇总终审队列、协审中、待审批课程与待处理举报
+  function adminOverview() {
+    return {
+      loading: false,
+      loaded: false,
+      error: '',
+      finalPending: null,
+      coPending: null,
+      coursesPending: null,
+      reportsOpen: null,
+      onTab(tab) { if (tab === 'review' && !this.loaded && !this.loading) this.load(); },
+      async load() {
+        this.loading = true; this.error = '';
+        try {
+          const [tasksRes, coursesRes, reportsRes] = await Promise.all([
+            ZY.api.get('/api/admin/review/tasks'),
+            ZY.api.get('/api/admin/courses?status=pending&page=1&size=1'),
+            ZY.api.get('/api/admin/reports?status=open&page=1&size=1'),
+          ]);
+          const tasks = (tasksRes && tasksRes.items) || [];
+          this.finalPending = tasks.filter(t => t.stage === 'final').length;
+          this.coPending = tasks.filter(t => t.stage === 'co_review').length;
+          this.coursesPending = Number((coursesRes && coursesRes.total) || 0);
+          this.reportsOpen = Number((reportsRes && reportsRes.total) || 0);
+          this.loaded = true;
+        } catch (e) {
+          this.error = e.message;
+        } finally {
+          this.loading = false;
+        }
+      },
+    };
   }
 
   // 专业批量导入：优先按 JSON 解析，失败按逐行「名称,代码」解析
@@ -45,9 +116,10 @@
         try {
           const items = this.parseItems();
           if (!items.length || items.some(it => !it.name)) throw new Error('存在空名称行，请检查格式');
-          const data = await adminPost('/api/admin/majors', 'POST', {items: items});
+          const data = await ZY.api.post('/api/admin/majors', {items: items});
           this.result = '导入完成：新增 ' + data.created + ' 个，跳过已存在 ' + data.skipped + ' 个';
           this.text = '';
+          ZY.toast('专业导入完成', 'success');
         } catch (e) { this.error = e.message; }
         finally { this.loading = false; }
       },
@@ -57,12 +129,14 @@
   // 公共课程列表：状态过滤 + 审批通过 / 停用
   function adminCourses() {
     return {
-      status: '', items: [], total: 0, loading: false, loaded: false, error: '',
-      statusLabel(s) { return {active: '已开通', pending: '待审批', disabled: '已停用'}[s] || s; },
-      async load() {
+      status: '', items: [], total: 0, page: 1, size: 20, loading: false, loaded: false, error: '', busyCourse: null,
+      statusLabel(s) { return {active: '已开通', pending: '待审批', disabled: '已停用'}[s] || '未知状态'; },
+      onTab(tab) { if (tab === 'space' && !this.loaded && !this.loading) this.load(1); },
+      async load(page) {
+        this.page = Math.max(1, page || 1);
         this.loading = true; this.error = '';
         try {
-          const data = await adminApi('/api/admin/courses?size=100'
+          const data = await ZY.api.get('/api/admin/courses?page=' + this.page + '&size=' + this.size
             + (this.status ? '&status=' + this.status : ''));
           this.items = data.items || [];
           this.total = data.total || 0;
@@ -76,7 +150,7 @@
           this.$dispatch('zy-ask', {
             title: '停用课程',
             message: '确认停用课程「' + c.name + '」？停用后不再公开展示。',
-            confirmText: '停用',
+            confirmText: '停用', danger: true,
             onConfirm: () => this.applyStatus(c, status),
           });
           return;
@@ -84,12 +158,16 @@
         this.applyStatus(c, status);
       },
       async applyStatus(c, status) {
-        this.loading = true; this.error = '';
+        if (this.busyCourse !== null) return;
+        this.busyCourse = c.id; this.error = '';
         try {
-          await adminPost('/api/admin/courses/' + c.id, 'PATCH', {status: status});
+          await ZY.api.patch('/api/admin/courses/' + c.id, {status: status});
           c.status = status;
+          ZY.toast(status === 'active' ? '课程已开通' : '课程已停用', 'success');
+          // 当前状态过滤下列表已变化（如 pending→active），重新拉取以免留下过期行。
+          await this.load(this.page);
         } catch (e) { this.error = e.message; }
-        finally { this.loading = false; }
+        finally { this.busyCourse = null; }
       },
     };
   }
@@ -97,12 +175,13 @@
   // 创建课程：管理员直接 active；专业列表取自 GET /api/majors
   function createCourse() {
     return {
-      majors: [], form: {name: '', major_id: '', description: ''},
+      majors: [], majorsLoaded: false, form: {name: '', major_id: '', description: ''},
       loading: false, error: '', result: '',
+      onTab(tab) { if (tab === 'space' && !this.majorsLoaded && !this.loading) this.loadMajors(); },
       async loadMajors() {
         try {
-          const data = await adminApi('/api/majors');
-          this.majors = data.items || [];
+          const data = await ZY.api.get('/api/majors');
+          this.majors = data.items || []; this.majorsLoaded = true;
         } catch (e) { this.error = e.message; }
       },
       async submit() {
@@ -111,13 +190,14 @@
         if (!this.form.major_id) { this.error = '请选择所属专业'; return; }
         this.loading = true;
         try {
-          const data = await adminPost('/api/courses', 'POST', {
+          const data = await ZY.api.post('/api/courses', {
             name: this.form.name.trim(),
             major_id: Number(this.form.major_id),
             description: this.form.description.trim() || null,
           });
           this.result = '已创建并开通：' + data.name;
           this.form = {name: '', major_id: '', description: ''};
+          ZY.toast('课程已创建并开通', 'success');
         } catch (e) { this.error = e.message; }
         finally { this.loading = false; }
       },
@@ -127,11 +207,13 @@
   // 用户治理：搜索 + 分页首屏
   function adminUsers() {
     return {
-      q: '', items: [], total: 0, loading: false, loaded: false, error: '',
-      async load() {
+      q: '', items: [], total: 0, page: 1, size: 20, loading: false, loaded: false, error: '',
+      onTab(tab) { if (tab === 'users' && !this.loaded && !this.loading) this.load(1); },
+      async load(page) {
+        this.page = Math.max(1, page || 1);
         this.loading = true; this.error = '';
         try {
-          const data = await adminApi('/api/admin/users?size=50'
+          const data = await ZY.api.get('/api/admin/users?page=' + this.page + '&size=' + this.size
             + (this.q.trim() ? '&q=' + encodeURIComponent(this.q.trim()) : ''));
           this.items = data.items || [];
           this.total = data.total || 0;
@@ -148,30 +230,39 @@
       u: u, open: false, role: u.role, delta: null, reason: '',
       logs: null, logsLoading: false,
       loading: false, error: '', msg: '',
-      roleLabel(r) { return {student: '学生', reviewer: '协审员', builder: '共建者', admin: '管理员'}[r] || r; },
+      roleLabel(r) { return {student: '学生', reviewer: '协审员', builder: '共建者', admin: '管理员'}[r] || '未知角色'; },
+      statusLabel(s) { return {active: '正常', muted: '禁言中', frozen: '已冻结'}[s] || '未知状态'; },
       async setRole() {
         if (this.role === this.u.role) { this.error = '角色未变更'; this.msg = ''; return; }
         this.loading = true; this.error = ''; this.msg = '';
         try {
-          const data = await adminPost('/api/admin/users/' + this.u.id + '/role', 'PUT', {role: this.role});
+          const data = await ZY.api.put('/api/admin/users/' + this.u.id + '/role', {role: this.role});
           this.u.role = data.role;
           this.msg = '已任命为「' + this.roleLabel(data.role) + '」';
+          ZY.toast(this.msg, 'success');
         } catch (e) { this.error = e.message; this.role = this.u.role; }
         finally { this.loading = false; }
       },
-      async submitCredit() {
+      submitCredit() {
         this.error = ''; this.msg = '';
         if (!Number.isInteger(this.delta) || this.delta === 0) { this.error = '分值须为 ±1~100 的非零整数'; return; }
         if (!this.reason.trim()) { this.error = '请填写裁决理由'; return; }
+        this.$dispatch('zy-ask', {
+          title: '确认信用裁决', message: '将对「' + this.u.nickname + '」调整信用分 ' + this.delta + '，并可能触发限流、禁言或冻结。',
+          confirmText: '提交裁决', danger: this.delta < 0, onConfirm: () => this.applyCredit(),
+        });
+      },
+      async applyCredit() {
         this.loading = true;
         try {
-          const data = await adminPost('/api/admin/users/' + this.u.id + '/credit', 'POST', {
+          const data = await ZY.api.post('/api/admin/users/' + this.u.id + '/credit', {
             delta: this.delta, reason: this.reason.trim(),
           });
           this.u.credit = data.credit;
           this.msg = '信用裁决已提交：' + (data.delta >= 0 ? '+' : '') + data.delta
             + '，当前信用分 ' + data.credit;
           this.delta = null; this.reason = '';
+          ZY.toast('信用裁决已提交', 'success');
           if (this.logs !== null) await this.loadLogs();
         } catch (e) { this.error = e.message; }
         finally { this.loading = false; }
@@ -179,7 +270,7 @@
       async loadLogs() {
         this.logsLoading = true; this.error = '';
         try {
-          const data = await adminApi('/api/admin/users/' + this.u.id + '/credit-logs');
+          const data = await ZY.api.get('/api/admin/users/' + this.u.id + '/credit-logs');
           this.logs = data.items || [];
         } catch (e) { this.error = e.message; }
         finally { this.logsLoading = false; }
@@ -190,31 +281,35 @@
   // 平台配置：行内编辑生效值 + 保存（PUT），422 detail 行内展示
   function adminConfig() {
     return {
-      items: [], drafts: {}, rowErrors: {}, rowMsgs: {},
-      loading: false, error: '',
+      items: [], drafts: {}, rowErrors: {}, rowMsgs: {}, loaded: false,
+      loading: false, error: '', savingKey: '',
+      onTab(tab) { if (tab === 'config' && !this.loaded && !this.loading) this.load(); },
       async load() {
         this.loading = true; this.error = '';
         try {
-          const data = await adminApi('/api/admin/config');
+          const data = await ZY.api.get('/api/admin/config');
           this.items = data.items || [];
+          this.loaded = true;
           this.drafts = {};
           for (const item of this.items) this.drafts[item.key] = item.value;
         } catch (e) { this.error = e.message; }
         finally { this.loading = false; }
       },
       async save(item) {
-        this.loading = true;
+        if (this.savingKey) return;
+        this.savingKey = item.key;
         this.rowErrors = {...this.rowErrors, [item.key]: ''};
         this.rowMsgs = {...this.rowMsgs, [item.key]: ''};
         try {
-          const data = await adminPost('/api/admin/config/' + item.key, 'PUT',
-                                       {value: Number(this.drafts[item.key])});
+          const data = await ZY.api.put('/api/admin/config/' + item.key,
+                                        {value: Number(this.drafts[item.key])});
           this.rowMsgs = {...this.rowMsgs,
                           [item.key]: '已保存：' + data.previous + ' → ' + data.value};
+          ZY.toast('配置已保存', 'success');
           await this.load();
         } catch (e) {
           this.rowErrors = {...this.rowErrors, [item.key]: e.message};
-        } finally { this.loading = false; }
+        } finally { this.savingKey = ''; }
       },
     };
   }
@@ -225,14 +320,15 @@
     return {
       status: '', items: [], total: 0, page: 1, size: 20,
       loading: false, loaded: false, error: '', msg: '',
+      onTab(tab) { if (tab === 'reports' && !this.loaded && !this.loading) this.load(1); },
       statusLabel(s) {
-        return {open: '待处理', processing: '处理中', resolved: '已解决', dismissed: '已驳回'}[s] || s;
+        return {open: '待处理', processing: '处理中', resolved: '已解决', dismissed: '已驳回'}[s] || '未知状态';
       },
       targetLabel(t) {
-        return {resource: '资源', post: '帖子', comment: '评论', user: '用户'}[t] || t;
+        return {resource: '资源', post: '帖子', comment: '评论', user: '用户'}[t] || '其他对象';
       },
-      // 评论无法定位到楼层、用户无公开主页：这两类仅显示摘要文本
       targetLink(r) {
+        if (r.target_url && r.target_url.startsWith('/') && !r.target_url.startsWith('//')) return r.target_url;
         if (r.target_type === 'resource') return '/resources/' + r.target_id;
         if (r.target_type === 'post') return '/posts/' + r.target_id;
         return null;
@@ -243,7 +339,7 @@
         try {
           let url = '/api/admin/reports?page=' + this.page + '&size=' + this.size;
           if (this.status) url += '&status=' + this.status;
-          const data = await adminApi(url);
+          const data = await ZY.api.get(url);
           this.items = data.items || [];
           this.total = data.total || 0;
           this.loaded = true;
@@ -260,7 +356,7 @@
           title: action === 'resolve' ? '解决举报' : '驳回举报',
           withInput: true,
           placeholder: action === 'resolve' ? '处理备注（选填）' : '驳回理由（选填）',
-          confirmText: action === 'resolve' ? '解决' : '驳回',
+          confirmText: action === 'resolve' ? '解决' : '驳回', danger: action === 'dismiss',
           onConfirm: (note) => this.submitHandle(r, action, note),
         });
       },
@@ -269,8 +365,9 @@
         try {
           const body = {action: action};
           if (note && note.trim()) body.note = note.trim();
-          await adminPost('/api/admin/reports/' + r.id + '/handle', 'POST', body);
+          await ZY.api.post('/api/admin/reports/' + r.id + '/handle', body);
           this.msg = '已提交处理结果';
+          ZY.toast('已提交处理结果', 'success');
           await this.load(this.page);
         } catch (e) { this.error = e.message; }
         finally { this.loading = false; }
@@ -278,25 +375,110 @@
     };
   }
 
-  // 运营看板（v0.8）：GET /api/admin/dashboard → 指标卡组 + 近 7 天趋势折线
-  // 切到该 Tab 时父级派发 admin:dashboard 事件，此处首次 fetch 并初始化图表
-  // （x-show 隐藏容器尺寸为 0，ECharts 必须在 Tab 可见后的 nextTick 初始化）
+  let chartThemesRegistered = false;
+  function currentChartTheme() {
+    return document.documentElement && document.documentElement.dataset &&
+      document.documentElement.dataset.theme === 'dark'
+      ? 'knowisle-dark'
+      : 'knowisle-light';
+  }
+
+  function registerChartThemes() {
+    if (chartThemesRegistered || typeof echarts === 'undefined' || typeof echarts.registerTheme !== 'function') return;
+    chartThemesRegistered = true;
+    echarts.registerTheme('knowisle-light', {
+      color: ['#057a55', '#10b981', '#c27803'],
+      backgroundColor: 'transparent',
+      textStyle: {color: '#364d5a'},
+      legend: {textStyle: {color: '#364d5a'}},
+      categoryAxis: {
+        axisLine: {lineStyle: {color: '#d6e2dc'}},
+        axisLabel: {color: '#526a75'},
+        splitLine: {show: false},
+      },
+      valueAxis: {
+        axisLine: {show: false},
+        axisLabel: {color: '#526a75'},
+        splitLine: {lineStyle: {color: '#ebf1ee', type: 'dashed'}},
+      },
+      tooltip: {
+        backgroundColor: 'rgba(255, 255, 255, 0.90)',
+        borderColor: 'rgba(15, 36, 48, 0.12)',
+        borderWidth: 1,
+        textStyle: {color: '#0f2430', fontSize: 12},
+        extraCssText: 'backdrop-filter: blur(12px); border-radius: 12px; box-shadow: 0 12px 28px -8px rgba(15, 36, 48, 0.18);',
+      },
+    });
+    echarts.registerTheme('knowisle-dark', {
+      color: ['#34d399', '#38bdf8', '#f5b74f'],
+      backgroundColor: 'transparent',
+      textStyle: {color: '#b4cad6'},
+      legend: {textStyle: {color: '#b4cad6'}},
+      categoryAxis: {
+        axisLine: {lineStyle: {color: 'rgba(148,194,182,0.22)'}},
+        axisLabel: {color: '#84a2b0'},
+        splitLine: {show: false},
+      },
+      valueAxis: {
+        axisLine: {show: false},
+        axisLabel: {color: '#84a2b0'},
+        splitLine: {lineStyle: {color: 'rgba(148,194,182,0.1)', type: 'dashed'}},
+      },
+      tooltip: {
+        backgroundColor: 'rgba(13, 30, 38, 0.88)',
+        borderColor: 'rgba(148, 194, 182, 0.24)',
+        borderWidth: 1,
+        textStyle: {color: '#f1f5f9', fontSize: 12},
+        extraCssText: 'backdrop-filter: blur(12px); border-radius: 12px; box-shadow: 0 12px 28px -8px rgba(2, 12, 16, 0.45);',
+      },
+    });
+  }
+
+  function areaFill(lightRgbaTop, darkRgbaTop) {
+    const top = currentChartTheme() === 'knowisle-dark' ? darkRgbaTop : lightRgbaTop;
+    if (typeof echarts !== 'undefined' && echarts.graphic && typeof echarts.graphic.LinearGradient === 'function') {
+      return new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+        {offset: 0, color: top},
+        {offset: 1, color: 'rgba(0,0,0,0)'},
+      ]);
+    }
+    return top;
+  }
+
+  // 运营看板（v0.8 / v1.5 双主题增强）：GET /api/admin/dashboard → 指标卡组 + 近 7 天渐变趋势折线
+  // 切到该 Tab 时父级派发 admin:tab 事件，此处首次 fetch 并初始化图表；主题切换时自动重绘。
   function adminDashboard() {
     return {
-      inited: false, loading: false, error: '', data: null, chart: null,
-      onShow() {
+      inited: false, loading: false, error: '', data: null, chart: null, resizeHandler: null, themeHandler: null,
+      init() {
+        this.resizeHandler = () => { if (this.chart) this.chart.resize(); };
+        this.themeHandler = () => {
+          if (!this.chart || !this.data) return;
+          if (typeof this.chart.dispose === 'function') this.chart.dispose();
+          this.chart = null;
+          this.$nextTick(() => this.renderChart());
+        };
+        window.addEventListener('resize', this.resizeHandler);
+        window.addEventListener('zy:theme-change', this.themeHandler);
+      },
+      onTab(tab) {
+        if (tab !== 'dashboard') return;
         if (this.inited) {
-          // 再次切回时容器从隐藏恢复，需重算尺寸
-          if (this.chart) this.chart.resize();
+          this.$nextTick(() => { if (this.chart) this.chart.resize(); });
           return;
         }
         this.inited = true;
-        this.$nextTick(() => this.load());
+        this.$nextTick(() => {
+          ensureEcharts().then((ready) => {
+            if (!ready) { this.error = '图表组件加载失败，请刷新后重试'; return; }
+            this.load();
+          });
+        });
       },
       async load() {
         this.loading = true; this.error = '';
         try {
-          this.data = await adminApi('/api/admin/dashboard');
+          this.data = await ZY.api.get('/api/admin/dashboard');
           this.$nextTick(() => this.renderChart());
         } catch (e) { this.error = e.message; }
         finally { this.loading = false; }
@@ -304,26 +486,58 @@
       renderChart() {
         const el = this.$refs.trendChart;
         if (!el || typeof echarts === 'undefined' || !this.data) return;
-        if (!this.chart) this.chart = echarts.init(el);
+        registerChartThemes();
+        const themeName = currentChartTheme();
+        if (!this.chart) this.chart = echarts.init(el, themeName);
         const t = this.data.trend || {};
         this.chart.setOption({
-          tooltip: {trigger: 'axis'},
-          legend: {data: ['问答', '发帖', '上传']},
-          grid: {left: 48, right: 16, top: 32, bottom: 24},
-          xAxis: {type: 'category', data: t.days || []},
+          animation: !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches),
+          animationDuration: 300,
+          animationDurationUpdate: 200,
+          color: themeName === 'knowisle-dark'
+            ? ['#34d399', '#38bdf8', '#f5b74f']
+            : ['#057a55', '#10b981', '#c27803'],
+          tooltip: {
+            trigger: 'axis',
+            axisPointer: {
+              type: 'line',
+              lineStyle: {
+                color: themeName === 'knowisle-dark' ? 'rgba(52, 211, 153, 0.35)' : 'rgba(5, 122, 85, 0.28)',
+                type: 'dashed',
+              },
+            },
+          },
+          legend: {data: ['问答', '发帖', '上传'], right: 0, top: 0},
+          grid: {left: 44, right: 18, top: 42, bottom: 26},
+          xAxis: {type: 'category', boundaryGap: false, data: t.days || []},
           yAxis: {type: 'value', minInterval: 1},
           series: [
-            {name: '问答', type: 'line', smooth: true, data: t.qa || []},
-            {name: '发帖', type: 'line', smooth: true, data: t.posts || []},
-            {name: '上传', type: 'line', smooth: true, data: t.uploads || []},
+            {
+              name: '问答', type: 'line', smooth: true, showSymbol: false,
+              lineStyle: {width: 2.5},
+              areaStyle: {color: areaFill('rgba(5,122,85,0.22)', 'rgba(52,211,153,0.26)')},
+              data: t.qa || [],
+            },
+            {
+              name: '发帖', type: 'line', smooth: true, showSymbol: false,
+              lineStyle: {width: 2.5},
+              areaStyle: {color: areaFill('rgba(16,185,129,0.16)', 'rgba(56,189,248,0.22)')},
+              data: t.posts || [],
+            },
+            {
+              name: '上传', type: 'line', smooth: true, showSymbol: false,
+              lineStyle: {width: 2.5},
+              areaStyle: {color: areaFill('rgba(194,120,3,0.16)', 'rgba(245,183,79,0.20)')},
+              data: t.uploads || [],
+            },
           ],
         });
       },
     };
   }
 
-  window.adminApi = adminApi;
-  window.adminPost = adminPost;
+  window.adminTabs = adminTabs;
+  window.adminOverview = adminOverview;
   window.majorImport = majorImport;
   window.adminCourses = adminCourses;
   window.createCourse = createCourse;

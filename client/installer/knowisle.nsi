@@ -1,4 +1,4 @@
-; 知屿 KnowIsle NSIS 安装包脚本（§15.2.1，v1.0 对齐服务端契约）
+; 知屿 KnowIsle NSIS 安装包脚本（§15.2.1，v1.6 对齐服务端契约）
 ; 用法（Windows，已安装 NSIS 3.x，任意工作目录均可）：makensis client\installer\knowisle.nsi
 ; 前置：PyInstaller 已产出 client\dist\知屿\（见 client/README.md）
 ; 注：文件路径一律相对脚本自身目录（${__FILEDIR__}）解析，不受 makensis 工作目录影响
@@ -6,7 +6,7 @@
 !include "LogicLib.nsh"  ; ${If} 等宏
 
 !define APP_NAME "知屿"
-!define APP_VERSION "1.0.0"
+!define APP_VERSION "1.6.0"
 !define APP_PUBLISHER "KnowIsle Team"
 !define INSTALL_DIR "$PROGRAMFILES64\${APP_NAME}"
 ; WebView2 Runtime 在 EdgeUpdate 客户端注册表项下登记（微软官方探测方式）

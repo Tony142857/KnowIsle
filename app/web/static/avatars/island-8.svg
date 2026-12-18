@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" role="img" aria-label="松石竹影屿">
+  <defs>
+    <linearGradient id="i8-bg" x1="8" y1="6" x2="88" y2="90" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ecfdf5"/>
+      <stop offset="100%" stop-color="#99f6e4"/>
+    </linearGradient>
+    <linearGradient id="i8-l1" x1="20" y1="22" x2="54" y2="74" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#10b981"/>
+      <stop offset="100%" stop-color="#047857"/>
+    </linearGradient>
+    <linearGradient id="i8-l2" x1="42" y1="28" x2="76" y2="74" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.92"/>
+      <stop offset="100%" stop-color="#a7f3d0" stop-opacity="0.78"/>
+    </linearGradient>
+  </defs>
+  <rect width="96" height="96" rx="28" fill="url(#i8-bg)"/>
+  <path d="M26 70C24 46 34 26 52 22C55 21.5 57 24 56 29C53 49 44 68 30 72C27.5 72.7 26.2 71.8 26 70Z" fill="url(#i8-l1)"/>
+  <path d="M40 72C41 51 52 34 69 31C72 30.5 74 33 73 38C69 56 59 71 44 74C41.5 74.5 39.9 73.6 40 72Z" fill="url(#i8-l2)" stroke="#ffffff" stroke-width="1.5"/>
+  <circle cx="66" cy="24" r="4" fill="#f5b74f"/>
+</svg>

@@ -25,6 +25,7 @@ from app.moderation.workflow import (
     submit_co_verdict,
 )
 from app.storage.models import (
+    Chapter,
     Chunk,
     Course,
     Document,
@@ -95,6 +96,7 @@ class FakeSession:
         self._seq = defaultdict(int)
         self.users: list = []
         self.courses: list = []
+        self.chapters: list = []
         self.documents: list = []
         self.chunks: list = []
         self.resources: list = []
@@ -108,6 +110,7 @@ class FakeSession:
         return {
             User: self.users,
             Course: self.courses,
+            Chapter: self.chapters,
             Document: self.documents,
             Chunk: self.chunks,
             Resource: self.resources,
@@ -143,7 +146,7 @@ class FakeSession:
     async def flush(self):
         pass  # id 在 _register 时已分配
 
-    async def get(self, model, pk):
+    async def get(self, model, pk, **_kwargs):
         return next((o for o in self._table(model) if getattr(o, "id", None) == pk), None)
 
     def _candidates(self, entity, is_full_entity, column_name):
@@ -326,7 +329,11 @@ def _patch_external(monkeypatch):
     bm25_calls: list[tuple] = []
     monkeypatch.setattr(workflow, "get_embedding", lambda: embedding)
     monkeypatch.setattr(workflow, "get_vector_store", lambda: store)
-    monkeypatch.setattr(workflow, "invalidate_bm25", lambda *a: bm25_calls.append(a))
+
+    async def _invalidate_bm25(*args):  # §20.5 B2：失效改异步（Redis 版本戳）
+        bm25_calls.append(args)
+
+    monkeypatch.setattr(workflow, "invalidate_bm25", _invalidate_bm25)
     monkeypatch.setattr(growth, "get_redis", lambda: redis)
     return embedding, store, redis, bm25_calls
 
@@ -337,12 +344,13 @@ def _seed_approve_scenario(session, with_chunks=True, with_followers=True, with_
     session.seed(uploader)
     if with_course:
         session.seed(_course())
+        session.seed(Chapter(id=500, course_id=10, title="第三章"))
     session.seed(_doc())
     if with_chunks:
         session.seed(
-            _chunk(1001, content="内容一", page_num=3),
-            _chunk(1002, content="内容二", page_num=4),
-            _chunk(1003, content="内容三", page_num=None),
+            _chunk(1001, content="内容一", page_num=3, section="3.1 分页存储"),
+            _chunk(1002, content="内容二", page_num=4, section="3.1 分页存储"),
+            _chunk(1003, content="内容三", page_num=None, section="3.1 分页存储"),
         )
     resource = _resource(review_status="co_reviewing")
     task = _task(stage="final", assignee_ids=[5, 6])
@@ -639,8 +647,9 @@ async def test_final_verdict_approve_derives_public_copy(monkeypatch):
     )
     assert score == SCORE_UPLOAD_APPROVED and new_doc_id is not None
 
-    # 状态机终结
+    # 状态机终结（§20.5 B3：终审通过回填上架时间 approved_at）
     assert resource.review_status == "approved"
+    assert resource.approved_at is not None
     assert task.stage == "done" and task.finished_at is not None
 
     # 派生文档：复用对象存储原件，scope/status 切换，个人库原件不动
@@ -664,16 +673,24 @@ async def test_final_verdict_approve_derives_public_copy(monkeypatch):
     assert all(c.scope == "public" and c.chapter_id == 500 for c in derived)
     assert all(c.embedding_id == c.chunk_id and c.owner_id == 1 for c in derived)
 
-    # 重 embed（分 2 批）并写入 chunks_public
-    assert embedding.batches == [["内容一", "内容二"], ["内容三"]]
+    # 重 embed（分 2 批）并写入 chunks_public；R2 起 embedding 输入带结构路径，
+    # 派生副本的章节标题从挂载章节回查（v1.4 复核修正）
+    assert embedding.batches == [
+        ["第三章 > 3.1 分页存储 > 正文\n内容一", "第三章 > 3.1 分页存储 > 正文\n内容二"],
+        ["第三章 > 3.1 分页存储 > 正文\n内容三"],
+    ]
     assert store.collections == ["chunks_public"]
-    (upsert,) = store.upserts
-    assert upsert["collection"] == "coll-chunks_public"
-    assert upsert["ids"] == [c.chunk_id for c in derived]
-    assert upsert["documents"] == ["内容一", "内容二", "内容三"]
-    assert [m["chapter_id"] for m in upsert["metadatas"]] == [500, 500, 500]
-    assert upsert["metadatas"][2]["page_num"] == -1  # None 用 -1 哨兵
-    assert bm25_calls == [(10, "public")]  # BM25 语料缓存失效
+    # index_document_chunks 按批次 upsert：monkeypatch 后 3 块分 2 批
+    assert len(store.upserts) == 2
+    ids = [cid for upsert in store.upserts for cid in upsert["ids"]]
+    documents = [doc for upsert in store.upserts for doc in upsert["documents"]]
+    metadatas = [meta for upsert in store.upserts for meta in upsert["metadatas"]]
+    assert all(upsert["collection"] == "coll-chunks_public" for upsert in store.upserts)
+    assert ids == [c.chunk_id for c in derived]
+    assert documents == ["内容一", "内容二", "内容三"]
+    assert [meta["chapter_id"] for meta in metadatas] == [500, 500, 500]
+    assert metadatas[2]["page_num"] == -1  # None 用 -1 哨兵
+    assert bm25_calls == [(10, "public", 1)]  # BM25 语料缓存按权限键失效
 
     # 积分结算与实时榜
     assert uploader.score == SCORE_UPLOAD_APPROVED
@@ -745,6 +762,7 @@ async def test_direct_verdict_approve_from_co_review(monkeypatch):
     )
     assert score == SCORE_UPLOAD_APPROVED and new_doc_id is not None
     assert task.stage == "done" and resource.review_status == "approved"
+    assert resource.approved_at is not None  # §20.5 B3：直审复用终审路径同样回填上架时间
     (record,) = [o for o in session.added if isinstance(o, ReviewRecord)]
     assert record.stage == "final"  # 终审记录由 final_verdict 写入，不重复插
 

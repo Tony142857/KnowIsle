@@ -1,10 +1,41 @@
 {% extends "base.html" %}
 {% block title %}页面不存在 · 知屿 KnowIsle{% endblock %}
+{% from "_brand.html" import brand_mark %}
+{% from "_icons.html" import icon %}
+{% from "_illustrations.html" import illo %}
 {% block content %}
-<div class="text-center py-20">
-  <p class="text-5xl font-black text-slate-300">404</p>
-  <p class="mt-4 text-slate-500">页面不存在，或你没有访问该资源的权限</p>
-  {# 注：越权访问统一返回 404 而非 403，避免暴露资源存在性（文档 §3.2） #}
-  <a href="/" class="inline-block mt-8 text-sm text-sky-600 hover:underline">← 返回首页</a>
+<div class="mx-auto max-w-2xl py-10 sm:py-16">
+  <section class="notfound-stage glass-card p-8 text-center sm:p-12 animate-fade-up">
+    <div class="mx-auto flex w-fit items-center gap-2 rounded-full border border-brand-border bg-brand-soft px-3.5 py-1 text-xs font-semibold text-brand-text">
+      {{ brand_mark('h-4 w-4 shrink-0') }}
+      <span>未测绘海域</span>
+    </div>
+
+    <div class="mt-6">
+      {{ illo('island', 'mx-auto h-20 w-20 hero-float') }}
+    </div>
+
+    <p class="font-display notfound-code mt-4 num">404</p>
+    <h1 class="font-display mt-3 text-title text-primary">这座岛屿还没有被测绘</h1>
+    <p class="mx-auto mt-3 max-w-md text-sm leading-relaxed text-muted">
+      你访问的页面不存在，或当前账号暂无访问该资源的权限。<br>
+      换一条航道，继续探索知屿的知识群岛吧。
+    </p>
+
+    <div class="mt-8 flex flex-wrap items-center justify-center gap-3">
+      <a href="/" data-magnetic class="btn btn-primary">
+        {{ icon('home', 'h-4 w-4') }}
+        <span>返回首页</span>
+      </a>
+      <a href="/majors" class="btn btn-secondary">
+        {{ icon('compass', 'h-4 w-4') }}
+        <span>探索课程空间</span>
+      </a>
+      <button type="button" @click="$dispatch('zy-cmd-open')" class="btn btn-ghost">
+        {{ icon('search', 'h-4 w-4') }}
+        <span>快捷直达 ⌘K</span>
+      </button>
+    </div>
+  </section>
 </div>
 {% endblock %}
