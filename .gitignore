@@ -19,7 +19,7 @@ tests/artifacts/
 .env
 
 # 构建产物
-dist/
+/dist/
 build/
 client/dist/
 client/build/

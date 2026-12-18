@@ -6,6 +6,8 @@ app/web/static/fonts/*.woff2 binary
 app/web/static/dist/*.css -text
 app/web/static/dist/*.js -text
 app/web/static/vendor/**/*.js -text
+app/web/static/vendor/**/*.txt -text
+app/web/static/fonts/*.txt -text
 client/assets/*.ico binary
 client/assets/*.png binary
 
