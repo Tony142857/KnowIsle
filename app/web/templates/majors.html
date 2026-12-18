@@ -12,7 +12,7 @@
 
 {% if majors %}
 <div x-data="majorFilter()">
-  <div class="card p-4 sm:p-5">
+  <div class="glass-card p-4 sm:p-5">
     <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
       <div class="min-w-0 flex-1">
         <label for="major-filter" class="field-label">筛选专业</label>
@@ -39,13 +39,13 @@
     {% for m in majors %}
     <a href="/majors/{{ m.id }}" data-major-name="{{ (m.name ~ ' ' ~ (m.code or ''))|lower }}"
        x-show="matches($el.dataset.majorName)" data-major-card data-reveal
-       class="bento-card group flex flex-col justify-between p-6">
+       class="glass-card glass-card-hover group flex flex-col justify-between p-5 sm:p-6">
       <div>
         <div class="flex items-start justify-between gap-3">
           <span class="bento-icon">{{ icon('graduation-cap', 'h-6 w-6') }}</span>
           {% if m.code %}<span class="badge badge-slate font-mono">{{ m.code }}</span>{% endif %}
         </div>
-        <h2 class="mt-4 text-card-title text-primary transition-colors group-hover:text-brand">{{ m.name }}</h2>
+        <h2 class="mt-4 font-display text-card-title text-primary transition-colors group-hover:text-brand">{{ m.name }}</h2>
       </div>
       <div class="mt-5 flex items-center justify-between gap-2 border-t border-default pt-3 text-xs">
         <span class="inline-flex items-center gap-1.5 font-medium text-secondary">
@@ -61,16 +61,16 @@
     {% endfor %}
   </div>
 
-  <div x-show="query && visibleCount === 0" x-cloak class="empty-state mt-6 bg-surface-raised py-12">
-    {{ illo('search', 'mx-auto w-24 h-24') }}
+  <div x-show="query && visibleCount === 0" x-cloak class="empty-state glass-card mt-6 py-12">
+    {{ illo('search', 'mx-auto w-16 h-16 sm:w-20 sm:h-20') }}
     <p class="mt-3 text-sm font-medium text-secondary">没有匹配的专业</p>
     <p class="mt-1 text-xs text-muted">换个关键词或专业代码前缀试试。</p>
     <button type="button" @click="query = ''" class="btn btn-secondary btn-sm mt-4">清空筛选</button>
   </div>
 </div>
 {% else %}
-<div class="empty-state bg-surface-raised py-16">
-  {{ illo('island', 'mx-auto w-28 h-28') }}
+<div class="empty-state glass-card py-14">
+  {{ illo('island', 'mx-auto w-16 h-16 sm:w-20 sm:h-20') }}
   <p class="mt-4 text-base font-semibold text-primary">暂未导入专业名单，知识岛屿还在筹建中</p>
   <p class="mt-2 text-sm text-muted">
     管理员可在容器内执行

@@ -2,6 +2,7 @@
 @import "./fonts.css";
 @import "./tokens.css";
 @import "./base.css";
+@import "./glass.css";
 
 @import "tailwindcss/components";
 @import "./components.css";

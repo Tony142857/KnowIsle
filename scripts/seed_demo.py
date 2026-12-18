@@ -21,7 +21,7 @@ import asyncio
 import hashlib
 import os
 import sys
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from sqlalchemy import and_, delete, func, or_, select
@@ -102,6 +102,31 @@ DEMO_COURSES = [
      "chapters": ["监督学习基础", "线性模型", "神经网络入门"]},
 ]
 
+
+def seed_timestamp(
+    days_ago: int,
+    *,
+    hour: int = 12,
+    minutes_ago: int = 60,
+    now: datetime | None = None,
+) -> datetime:
+    """生成落在最近 7 天窗口内（UTC T-days_ago）的确定性演示时间戳。
+
+    - days_ago == 0：保证落在 UTC 今日 [today_start, now] 内，避免凌晨跨日落入昨日；
+    - days_ago in 1..6：落在 UTC (today_start - days_ago) 当天的指定小时（默认 12:00 UTC），
+      保证管理后台 date_trunc('day', created_at) 稳定命中对应日期且全部处于 7 天热帖窗口内。
+    """
+    if days_ago < 0 or days_ago > 6:
+        raise ValueError(f"days_ago 必须在 0..6 之间，收到 {days_ago}")
+    current = (now or datetime.now(UTC)).astimezone(UTC)
+    today_start = current.replace(hour=0, minute=0, second=0, microsecond=0)
+    if days_ago == 0:
+        candidate = current - timedelta(minutes=minutes_ago)
+        floor = min(current, today_start + timedelta(seconds=60))
+        return max(floor, min(candidate, current))
+    target_day = today_start - timedelta(days=days_ago)
+    return target_day + timedelta(hours=max(1, min(hour, 22)))
+
 # ---------------------------------------------------------------------------
 # 演示社区内容：帖子 / 评论 / 点赞 / 采纳 / 精华 / 悬赏托管
 #
@@ -120,6 +145,7 @@ AI_ANSWER_DISCLAIMER = "以下为 AI 基于社区资料的参考回答，欢迎�
 DEMO_POSTS = [
     {
         "board": "qa", "course": "数据结构", "author": "20260201",
+        "days_ago": 5, "hour": 10,
         "title": "二叉树遍历的递归与非递归写法哪个好？考试会考哪种",
         "content": (
             "复习到「树与二叉树」一章，书上先序/中序/后序遍历给的都是递归写法，课件里又补充了"
@@ -146,6 +172,7 @@ DEMO_POSTS = [
     },
     {
         "board": "qa", "course": "计算机网络", "author": "20260101",
+        "days_ago": 4, "hour": 11,
         "title": "TCP 三次握手为什么不能是两次？",
         "content": (
             "传输层一章讲到 TCP 连接建立，为什么是三次握手而不是两次？"
@@ -173,6 +200,7 @@ DEMO_POSTS = [
     },
     {
         "board": "qa", "course": "机器学习导论", "author": "20260102",
+        "days_ago": 3, "hour": 14,
         "title": "过拟合怎么判断和处理？训练集准确率很高但测试集很差怎么办",
         "content": (
             "做课程实验时发现模型在训练集上准确率 99%，测试集只有 70% 左右，这应该是过拟合吧？"
@@ -201,6 +229,7 @@ DEMO_POSTS = [
     },
     {
         "board": "discuss", "course": "数据结构", "author": "20260201",
+        "days_ago": 4, "hour": 16,
         "title": "期末复习：数据结构各章的时间分配怎么安排比较合理？",
         "content": (
             "还有三周期末考试，树和图感觉内容最多，线性表和栈队列相对简单。"
@@ -214,6 +243,7 @@ DEMO_POSTS = [
     },
     {
         "board": "discuss", "course": "计算机网络", "author": "20260101",
+        "days_ago": 2, "hour": 15,
         "title": "计网实验抓包作业，大家都用什么工具？Wireshark 过滤表达式求分享",
         "content": (
             "传输层实验要求抓 TCP 三次握手的包并截图分析。Wireshark 装好了一抓一大把包，"
@@ -226,6 +256,7 @@ DEMO_POSTS = [
     },
     {
         "board": "experience", "course": None, "author": "20260001",
+        "days_ago": 3, "hour": 10,
         "title": "从专业前 10% 到夏令营优秀营员：我的保研时间线与踩坑记录",
         "content": build_experience_content({
             "背景": (
@@ -264,6 +295,7 @@ DEMO_POSTS = [
     },
     {
         "board": "experience", "course": None, "author": "20260101",
+        "days_ago": 1, "hour": 11,
         "title": "六级 425 到 580：三个月备考复盘（听力是性价比最高的提分点）",
         "content": build_experience_content({
             "背景": (
@@ -297,6 +329,7 @@ DEMO_POSTS = [
     },
     {
         "board": "experience", "course": None, "author": "20260102",
+        "days_ago": 1, "hour": 17,
         "title": "后端开发实习面试复盘：四轮技术面我都踩了哪些坑",
         "content": build_experience_content({
             "背景": (
@@ -331,6 +364,7 @@ DEMO_POSTS = [
     },
     {
         "board": "bounty", "course": "机器学习导论", "author": "20260001",
+        "days_ago": 0, "minutes_ago": 90,
         "title": "求一份机器学习导论实验报告模板（含数据预处理与结果分析章节）",
         "content": (
             "课程实验二要交实验报告，老师只给了评分点没有模板。求一份结构完整的实验报告模板，"
@@ -454,6 +488,8 @@ DEMO_MATERIALS = [
         "course": "数据结构",
         "chapter": "树与二叉树",
         "uploader": "20260201",
+        "days_ago": 4,
+        "hour": 13,
         "title": "数据结构 · 二叉树遍历与线索化精讲",
         "description": "系统梳理递归/非递归遍历、中序线索化改造、渐近复杂度分析与核心代码模板。",
         "file_name": "demo-ds-binary-tree.md",
@@ -523,6 +559,8 @@ DEMO_MATERIALS = [
         "course": "计算机网络",
         "chapter": "传输层",
         "uploader": "20260101",
+        "days_ago": 2,
+        "hour": 11,
         "title": "计算机网络 · TCP 拥塞控制与三次握手",
         "description": "精讲 TCP 三次握手 ISN 协商、历史失效连接拒止、四阶段拥塞控制及 BDP 吞吐率分析。",
         "file_name": "demo-cn-tcp-congestion.md",
@@ -581,6 +619,8 @@ DEMO_MATERIALS = [
         "course": "机器学习导论",
         "chapter": "神经网络入门",
         "uploader": "20260102",
+        "days_ago": 0,
+        "minutes_ago": 45,
         "title": "机器学习导论 · 梯度下降与反向传播推导",
         "description": "从梯度更新与链式法则推导多层感知机反向传播公式，并附 L2 正则化与代码实现。",
         "file_name": "demo-ml-gd-backprop.md",
@@ -644,6 +684,8 @@ DEMO_QA_LOGS = [
         "student_no": "20260001",
         "course": "数据结构",
         "search_scope": "public",
+        "days_ago": 3,
+        "hour": 16,
         "question": "二叉树非递归遍历的时间和空间复杂度怎么推导？",
         "answer_template": (
             "根据课程资料 [{citation}]，二叉树非递归遍历使用显式栈模拟函数调用栈回溯：\n\n"
@@ -665,6 +707,8 @@ DEMO_QA_LOGS = [
         "student_no": "20260001",
         "course": "计算机网络",
         "search_scope": "public",
+        "days_ago": 0,
+        "minutes_ago": 20,
         "question": "TCP 拥塞控制中慢开始和拥塞避免阶段窗口是怎么变化的？",
         "answer_template": (
             "根据传输层课件 [{citation}]，TCP 拥塞窗口 $cwnd$ 与门限 $ssthresh$ 按以下规则协同演化：\n\n"
@@ -819,12 +863,30 @@ async def seed_courses(db, majors: dict[str, int]) -> tuple[int, int, int, int, 
     return c_created, c_skipped, ch_created, ch_skipped, warnings
 
 
-def _apply_seed_score(db, user: User, delta: int, reason: str, ref_type: str, ref_id: int) -> None:
+def _apply_seed_score(
+    db,
+    user: User,
+    delta: int,
+    reason: str,
+    ref_type: str,
+    ref_id: int,
+    *,
+    created_at: datetime | None = None,
+) -> None:
     """种子计分（与 identity.growth.grant_score 同口径）：score_logs 明细 + users.score
     同事务双写 + 等级阈值检查（只升不降），调用方负责 commit。
     不写 Redis 榜与站内通知：settle_scores 每日以 SQL 为权威重建榜单，
     演示数据落 SQL 即可保证对账一致，避免演示环境产生额外副作用。"""
-    db.add(ScoreLog(user_id=user.id, delta=delta, reason=reason, ref_type=ref_type, ref_id=ref_id))
+    db.add(
+        ScoreLog(
+            user_id=user.id,
+            delta=delta,
+            reason=reason,
+            ref_type=ref_type,
+            ref_id=ref_id,
+            created_at=created_at or datetime.now(UTC),
+        )
+    )
     user.score += delta
     if (new_level := level_for_score(user.score)) > user.level:
         user.level = new_level
@@ -852,6 +914,7 @@ async def seed_posts(db) -> tuple[int, int, int, int, list[str]]:
     }
     p_created = p_skipped = cm_created = v_created = 0
     warnings: list[str] = []
+    now = datetime.now(UTC)
     for spec in DEMO_POSTS:
         author = users[spec["author"]]
         exists = (
@@ -866,6 +929,12 @@ async def seed_posts(db) -> tuple[int, int, int, int, list[str]]:
         if spec["board"] == "qa" and course is None:
             warnings.append(f"课程「{spec['course']}」不存在，跳过帖子「{spec['title']}」")
             continue
+        post_created_at = seed_timestamp(
+            spec.get("days_ago", 0),
+            hour=spec.get("hour", 12),
+            minutes_ago=spec.get("minutes_ago", 90),
+            now=now,
+        )
         post = Post(
             author_id=author.id, board=spec["board"],
             major_id=course.major_id if course else author.major_id,
@@ -877,19 +946,37 @@ async def seed_posts(db) -> tuple[int, int, int, int, list[str]]:
             ai_summary=spec.get("ai_summary"),
             view_count=spec.get("view_count", 0),
             status=spec.get("status", "normal"),
+            created_at=post_created_at,
         )
         db.add(post)
         await db.flush()
         p_created += 1
         if post.board == "bounty" and post.bounty_score:
             # 悬赏托管：与 api/posts.create_post 同口径，发帖即扣帖主贡献分
-            _apply_seed_score(db, author, -post.bounty_score, SCORE_BOUNTY_ESCROW, "post", post.id)
+            _apply_seed_score(
+                db,
+                author,
+                -post.bounty_score,
+                SCORE_BOUNTY_ESCROW,
+                "post",
+                post.id,
+                created_at=post_created_at,
+            )
         if post.status == "featured":
             # 精华标记：与 api/admin.set_featured 同口径（管理员/共建者标记语义，
             # 种子里无操作者账号，按「管理员标记」只留 score_logs 明细，不写 audit_logs）
-            _apply_seed_score(db, author, SCORE_POST_FEATURED, "post_featured", "post", post.id)
+            _apply_seed_score(
+                db,
+                author,
+                SCORE_POST_FEATURED,
+                "post_featured",
+                "post",
+                post.id,
+                created_at=post_created_at,
+            )
         created_comments: list[Comment] = []
-        for cspec in DEMO_COMMENTS.get(post.title, []):
+        for c_idx, cspec in enumerate(DEMO_COMMENTS.get(post.title, [])):
+            comment_created_at = min(now, post_created_at + timedelta(minutes=25 * (c_idx + 1)))
             comment = Comment(
                 post_id=post.id,
                 author_id=users[cspec["author"]].id,
@@ -898,6 +985,7 @@ async def seed_posts(db) -> tuple[int, int, int, int, list[str]]:
                 ),
                 content=cspec["content"],
                 is_accepted=bool(cspec.get("accepted")),
+                created_at=comment_created_at,
             )
             db.add(comment)
             await db.flush()
@@ -909,7 +997,13 @@ async def seed_posts(db) -> tuple[int, int, int, int, list[str]]:
                 granted = decide_accept_score(post.author_id, comment.author_id)
                 if granted:
                     _apply_seed_score(
-                        db, users[cspec["author"]], granted, "answer_accepted", "comment", comment.id
+                        db,
+                        users[cspec["author"]],
+                        granted,
+                        "answer_accepted",
+                        "comment",
+                        comment.id,
+                        created_at=comment_created_at,
                     )
             for voter_no in cspec.get("votes", []):
                 db.add(Vote(user_id=users[voter_no].id, target_type="comment",
@@ -986,6 +1080,7 @@ async def _seed_single_material(
     embedding,
     store,
     warnings: list[str],
+    now: datetime | None = None,
 ) -> tuple[bool, list[str]]:
     """幂等写入单份演示课件（S3 + Document/Chunk + Chroma + ChapterSummary + Resource/Rating）。"""
     existing_doc = (
@@ -1011,6 +1106,15 @@ async def _seed_single_material(
         )
         return False, chunk_ids
 
+    current = now or datetime.now(UTC)
+    material_ts = seed_timestamp(
+        spec.get("days_ago", 0),
+        hour=spec.get("hour", 12),
+        minutes_ago=spec.get("minutes_ago", 45),
+        now=current,
+    )
+    approved_ts = min(current, material_ts + timedelta(minutes=20))
+
     data = spec["content"].encode("utf-8")
     md5 = hashlib.md5(data).hexdigest()
     await object_store.put_object(
@@ -1025,6 +1129,7 @@ async def _seed_single_material(
         storage_key=spec["storage_key"],
         md5=md5,
         status="parsed",
+        created_at=material_ts,
     )
     db.add(doc)
     await db.flush()
@@ -1084,7 +1189,8 @@ async def _seed_single_material(
         download_count=spec.get("download_count", 0),
         rating=avg_rating,
         rating_count=len(valid_ratings),
-        approved_at=datetime.now(UTC),
+        approved_at=approved_ts,
+        created_at=material_ts,
     )
     db.add(resource)
     await db.flush()
@@ -1135,6 +1241,7 @@ async def seed_materials(db) -> tuple[dict[str, int], list[str]]:
     embedding = get_embedding()
     store = get_vector_store()
     doc_chunks: dict[str, list[str]] = {}
+    now = datetime.now(UTC)
 
     for spec in DEMO_MATERIALS:
         course = courses.get(spec["course"])
@@ -1151,6 +1258,7 @@ async def seed_materials(db) -> tuple[dict[str, int], list[str]]:
             embedding=embedding,
             store=store,
             warnings=warnings,
+            now=now,
         )
         doc_chunks[spec["course"]] = chunk_ids
         if created:
@@ -1201,6 +1309,12 @@ async def seed_materials(db) -> tuple[dict[str, int], list[str]]:
             answer = qa_spec["answer_template"].replace("{citation}", chunk_ids[0])
         else:
             answer = qa_spec["answer_template"].replace(" [{citation}]", "").replace("[{citation}]", "")
+        qa_ts = seed_timestamp(
+            qa_spec.get("days_ago", 0),
+            hour=qa_spec.get("hour", 15),
+            minutes_ago=qa_spec.get("minutes_ago", 20),
+            now=now,
+        )
         db.add(
             QaLog(
                 user_id=user.id,
@@ -1213,6 +1327,7 @@ async def seed_materials(db) -> tuple[dict[str, int], list[str]]:
                 token_usage=qa_spec["token_usage"],
                 latency_ms=qa_spec["latency_ms"],
                 retrieval_metrics={"seeded": True, "returned_candidates": len(chunk_ids[:4])},
+                created_at=qa_ts,
             )
         )
         stats["qa_created"] += 1

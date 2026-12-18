@@ -11,13 +11,13 @@
 <div class="mx-auto max-w-3xl" x-data="postNew('{{ board }}', {{ user.id }})">
   {{ page_header('发布新帖', subtitle='清晰表达问题、沉淀课程经验或发起资料求援', icon='edit', eyebrow='知屿社区 · 创作工坊', back_href='/boards/' ~ board, back_label=board_name, back_id='post-new-back') }}
 
-  <form @submit.prevent="submit()" :aria-busy="loading" class="bento-card space-y-6 p-5 sm:p-7 animate-fade-up">
+  <form @submit.prevent="submit()" :aria-busy="loading" class="glass-card space-y-6 p-5 sm:p-7 animate-fade-up">
     <p x-show="error" x-text="error" x-cloak role="alert"
        class="rounded-xl border border-danger-border bg-danger-soft px-4 py-2.5 text-sm text-danger"></p>
 
     {# 分组一：板块与课程 #}
     <section class="space-y-4">
-      <h2 class="flex items-center gap-2 text-sm font-semibold text-primary">
+      <h2 class="flex items-center gap-2 font-display text-sm font-semibold text-primary">
         {{ icon('compass', 'w-4 h-4 text-brand-text') }}
         <span>板块与关联课程</span>
       </h2>
@@ -99,7 +99,7 @@
 
     {# 分组二：标题与正文 #}
     <section class="space-y-4 border-t border-default pt-5">
-      <h2 class="flex items-center gap-2 text-sm font-semibold text-primary">
+      <h2 class="flex items-center gap-2 font-display text-sm font-semibold text-primary">
         {{ icon('file-text', 'w-4 h-4 text-brand-text') }}
         <span>标题与正文</span>
       </h2>
@@ -115,20 +115,22 @@
       </div>
 
       <div class="flex flex-wrap items-center gap-2 border-y border-default py-2.5">
-        <button type="button" @click="mode = 'edit'" :aria-pressed="mode === 'edit'"
-                :class="mode === 'edit' ? 'border border-brand-border bg-brand-soft text-brand-text font-medium' : 'border border-transparent text-muted hover:text-primary'"
-                class="rounded-lg px-3 py-1.5 text-xs transition-colors">编辑</button>
-        <button type="button" @click="showPreview()" :aria-pressed="mode === 'preview'"
-                :class="mode === 'preview' ? 'border border-brand-border bg-brand-soft text-brand-text font-medium' : 'border border-transparent text-muted hover:text-primary'"
-                class="rounded-lg px-3 py-1.5 text-xs transition-colors">Markdown 预览</button>
+        <div class="glass-pill-track">
+          <button type="button" @click="mode = 'edit'" :aria-pressed="mode === 'edit'"
+                  :class="mode === 'edit' ? 'border-brand-border bg-surface-elevated text-brand-text shadow-card font-semibold' : 'border-transparent text-muted hover:text-primary'"
+                  class="rounded-full border px-3 py-1 text-xs transition-colors">编辑</button>
+          <button type="button" @click="showPreview()" :aria-pressed="mode === 'preview'"
+                  :class="mode === 'preview' ? 'border-brand-border bg-surface-elevated text-brand-text shadow-card font-semibold' : 'border-transparent text-muted hover:text-primary'"
+                  class="rounded-full border px-3 py-1 text-xs transition-colors">Markdown 预览</button>
+        </div>
         <span class="ml-auto text-xs text-muted tabular-nums" x-text="contentLength + ' 字'"></span>
         <span x-show="draftMessage" x-text="draftMessage" x-cloak role="status" class="text-xs font-medium text-brand-text"></span>
       </div>
 
-      {# 经验长廊：结构化模板四栏卡片化（§4.3：背景 → 时间线 → 经验要点 → 避坑提示） #}
+      {# 经验长廊：结构化模板四栏（去套娃背景块） #}
       <div x-show="board === 'experience' && mode === 'edit'" x-cloak x-transition class="space-y-3.5">
         <template x-for="sec in experienceSections" :key="sec.key">
-          <div class="rounded-xl border border-default bg-surface-inset p-3.5">
+          <div class="rounded-xl bg-surface-inset p-3.5">
             <label class="block text-xs font-semibold text-secondary" :for="'post-section-' + sec.key">
               <span x-text="sec.label"></span>
               <span class="font-normal text-muted" x-text="sec.key === '背景' ? '（必填）' : '（选填）'"></span>
@@ -152,7 +154,7 @@
                   placeholder="问题的背景、你已尝试的思路、希望得到的帮助…"
                   class="input-base mt-2 w-full"></textarea>
       </div>
-      <div x-show="mode === 'preview'" x-cloak class="min-h-40 rounded-xl border border-default bg-surface-inset p-4">
+      <div x-show="mode === 'preview'" x-cloak x-transition.opacity.duration.150ms class="min-h-40 rounded-xl bg-surface-inset p-4">
         <div x-show="contentLength" class="md-body text-sm text-primary" x-html="previewHtml"></div>
         <p x-show="!contentLength" class="py-10 text-center text-sm text-muted">暂无内容可预览</p>
       </div>
@@ -160,13 +162,13 @@
 
     {# 分组三：附加设置（悬赏 / 标签） #}
     <section class="space-y-4 border-t border-default pt-5">
-      <h2 class="flex items-center gap-2 text-sm font-semibold text-primary">
+      <h2 class="flex items-center gap-2 font-display text-sm font-semibold text-primary">
         {{ icon('sliders', 'w-4 h-4 text-brand-text') }}
         <span>附加设置</span>
       </h2>
 
       {# 资料求援：悬赏贡献分（发布时托管） #}
-      <div x-show="board === 'bounty'" x-cloak x-transition class="card card-tinted rounded-xl p-4">
+      <div x-show="board === 'bounty'" x-cloak x-transition class="rounded-xl border border-accent-border bg-accent-soft p-4">
         <label class="block text-xs font-semibold text-secondary" for="post-bounty-score">
           悬赏贡献分 <span class="text-danger">*</span>
           <span class="font-normal text-muted">（1~1000，发布时从贡献分中托管）</span>
@@ -191,7 +193,7 @@
 
     <div class="flex justify-end gap-2 border-t border-default pt-5">
       <a :href="'/boards/' + board" @click.prevent="leave('/boards/' + board)" class="btn btn-ghost">取消</a>
-      <button type="submit" :disabled="loading" class="btn btn-primary">
+      <button type="submit" :disabled="loading" class="btn btn-primary" data-magnetic>
         <span x-text="loading ? '发布中…' : '发布'"></span>
       </button>
     </div>

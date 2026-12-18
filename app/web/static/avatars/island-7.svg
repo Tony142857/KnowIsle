@@ -1,8 +1,21 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" role="img" aria-label="松石几何塔">
-  <rect width="96" height="96" rx="28" fill="#0e1c26"/>
-  <path d="M48 16L58 28L48 38L38 28Z" fill="#f5b74f"/>
-  <path d="M30 68L48 34L66 68L48 76Z" fill="#057a55"/>
-  <path d="M30 68L48 34V76Z" fill="#34d399"/>
-  <path d="M20 74L32 58L42 72Z" fill="#10b981" fill-opacity="0.7"/>
-  <path d="M76 74L64 56L54 72Z" fill="#046346"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" role="img" aria-label="星海靛蓝屿">
+  <defs>
+    <linearGradient id="i7-bg" x1="8" y1="6" x2="88" y2="90" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0f172a"/>
+      <stop offset="100%" stop-color="#0d3b3e"/>
+    </linearGradient>
+    <linearGradient id="i7-s1" x1="22" y1="26" x2="62" y2="66" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.88"/>
+      <stop offset="100%" stop-color="#0284c7" stop-opacity="0.42"/>
+    </linearGradient>
+    <linearGradient id="i7-s2" x1="40" y1="36" x2="76" y2="74" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#6ee7b7" stop-opacity="0.84"/>
+      <stop offset="100%" stop-color="#059669" stop-opacity="0.55"/>
+    </linearGradient>
+  </defs>
+  <rect width="96" height="96" rx="28" fill="url(#i7-bg)"/>
+  <circle cx="40" cy="46" r="19" fill="url(#i7-s1)" stroke="#7dd3fc" stroke-opacity="0.45" stroke-width="1.5"/>
+  <circle cx="58" cy="54" r="16" fill="url(#i7-s2)" stroke="#a7f3d0" stroke-opacity="0.55" stroke-width="1.5"/>
+  <circle cx="68" cy="24" r="3" fill="#f5b74f"/>
+  <circle cx="24" cy="26" r="1.8" fill="#eaf4f0"/>
 </svg>

@@ -18,13 +18,13 @@
 <div class="flex flex-col gap-6 lg:flex-row">
   {# 任务队列（服务端 query 参数 ?task= 选中）；链接带 id 供裁决成功后局部移除 #}
   <aside class="shrink-0 lg:w-72">
-    <div class="bento-card overflow-hidden">
+    <div class="glass-card overflow-hidden lg:sticky lg:top-20">
       <div class="flex items-center justify-between border-b border-default px-4 py-3.5">
-        <h2 class="text-sm font-semibold text-primary">待审任务</h2>
+        <h2 class="font-display text-sm font-semibold text-primary">待审任务</h2>
         <span id="review-queue-count" class="badge badge-slate tabular-nums">{{ tasks|length }} 条</span>
       </div>
       {% if tasks %}
-      <ul class="divide-y divide-default">
+      <ul data-lenis-prevent class="max-h-[65vh] divide-y divide-default overflow-y-auto">
         {% for t in tasks %}
         <li>
           <a href="/review?task={{ t.task_id }}" id="task-link-{{ t.task_id }}"
@@ -50,8 +50,8 @@
   {# 任务详情 #}
   <section class="min-w-0 flex-1">
     {% if not selected %}
-    <div class="empty-state bg-surface-raised py-16 animate-fade-up">
-      {{ illo('inbox', 'mx-auto w-28 h-28') }}
+    <div class="empty-state glass-card py-14 animate-fade-up">
+      {{ illo('inbox', 'mx-auto w-16 h-16 sm:w-20 sm:h-20') }}
       {% if tasks %}
       <p class="mt-4 text-base font-semibold text-primary">从左侧选择一条任务开始协审</p>
       <a href="/review?task={{ tasks[0].task_id }}" class="btn btn-primary mt-5">开始协审第一条</a>
@@ -64,9 +64,9 @@
     {% else %}
     <div x-data='coVerdict({{ selected.task_id }}, {{ selected.preview_url|tojson }})' class="space-y-4">
       {# 资源信息 #}
-      <div class="bento-card p-5 animate-fade-up">
+      <div class="glass-card p-5 animate-fade-up">
         <div class="flex flex-wrap items-center gap-2.5">
-          <h2 class="text-lg font-semibold text-primary">{{ selected.resource.title }}</h2>
+          <h2 class="font-display text-lg font-semibold text-primary">{{ selected.resource.title }}</h2>
           <span class="badge badge-slate">
             {{ {'pdf_textbook': 'PDF 教材', 'ppt': 'PPT', 'word': 'Word', 'markdown': 'Markdown'}.get(selected.doc.file_type, selected.doc.file_type) }}
           </span>
@@ -88,8 +88,8 @@
 
       {# 已有协审意见（时间线样式：左侧竖线 + 双主题 .timeline-dot-*） #}
       {% if selected.records %}
-      <div class="bento-card p-5">
-        <h3 class="text-sm font-semibold text-primary">已提交意见</h3>
+      <div class="glass-card p-5">
+        <h3 class="font-display text-sm font-semibold text-primary">已提交意见</h3>
         <ol class="mt-3.5 space-y-3 border-l-2 border-default pl-4">
           {% for r in selected.records %}
           <li class="relative text-xs text-secondary">
@@ -109,9 +109,9 @@
       {% endif %}
 
       {# 在线预览 #}
-      <div class="bento-card p-5">
-        <h3 class="text-sm font-semibold text-primary">在线预览</h3>
-        <div x-show="previewFailed" x-cloak role="status" class="empty-state bg-surface-raised mt-3 py-12 text-sm">
+      <div class="glass-card p-5">
+        <h3 class="font-display text-sm font-semibold text-primary">在线预览</h3>
+        <div x-show="previewFailed" x-cloak role="status" class="empty-state mt-3 py-12 text-sm">
           <p x-text="previewMessage"></p>
           <button type="button" @click="loadPreview()" class="btn btn-secondary mt-3">立即重试</button>
         </div>
@@ -123,8 +123,8 @@
       </div>
 
       {# 裁决表单 #}
-      <div class="bento-card p-5" :aria-busy="loading">
-        <h3 class="text-sm font-semibold text-primary">我的协审意见</h3>
+      <div class="glass-card p-5" :aria-busy="loading">
+        <h3 class="font-display text-sm font-semibold text-primary">我的协审意见</h3>
         <p x-show="error" x-text="error" x-cloak role="alert"
            class="mt-2.5 rounded-lg border border-danger-border bg-danger-soft px-3.5 py-2 text-sm text-danger"></p>
         <p x-show="result" x-cloak
@@ -136,7 +136,7 @@
                   class="input-base mt-3"></textarea>
         <div class="mt-3.5 flex gap-2.5">
           <button @click="submit('approve')" :disabled="loading || submitted"
-                  class="btn btn-primary">
+                  class="btn btn-primary" data-magnetic>
             {{ icon('check', 'w-4 h-4') }}<span>通过</span>
           </button>
           <button @click="submit('reject')" :disabled="loading || submitted"

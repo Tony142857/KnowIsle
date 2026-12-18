@@ -14,15 +14,15 @@
                  icon='gear',
                  eyebrow='平台治理 · 控制台') }}
 
-  {# Tab 切换 #}
-  <div class="page-tabs" role="tablist" aria-label="管理后台">
-    {% for key, label in [('review', '总览与审核'), ('space', '空间管理'),
-                          ('users', '用户治理'), ('config', '平台配置'),
-                          ('reports', '举报处理'), ('dashboard', '运营看板')] %}
+  {# 6 Tab 琉璃胶囊切换 #}
+  <div class="page-tabs glass-tabs" role="tablist" aria-label="管理后台">
+    {% for key, label, ic in [('review', '总览与审核', 'shield'), ('space', '空间管理', 'book-open'),
+                              ('users', '用户治理', 'users'), ('config', '平台配置', 'gear'),
+                              ('reports', '举报处理', 'flag'), ('dashboard', '运营看板', 'chart')] %}
     <button @click="setTab('{{ key }}')" role="tab" :aria-selected="tab === '{{ key }}'"
             @keydown.right.prevent="nextTab(1)" @keydown.left.prevent="nextTab(-1)"
             @keydown.home.prevent="firstTab()" @keydown.end.prevent="lastTab()"
-            class="page-tab">{{ label }}</button>
+            class="page-tab">{{ icon(ic, 'h-3.5 w-3.5') }}<span>{{ label }}</span></button>
     {% endfor %}
   </div>
 
@@ -31,39 +31,39 @@
     <div x-show="tab === 'review'" class="space-y-6">
       <section x-data="adminOverview()" @admin:tab.window="onTab($event.detail)" aria-label="治理关键指标">
         <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <a href="/admin/review" class="bento-card p-5">
+          <a href="/admin/review" class="glass-card glass-card-hover p-5">
             <div class="flex items-center justify-between gap-2">
               <span class="bento-icon">{{ icon('shield', 'w-5 h-5') }}</span>
               <span class="badge badge-accent" x-show="finalPending !== null && finalPending > 0" x-cloak>待处理</span>
             </div>
-            <p class="mt-3.5 text-2xl font-bold text-primary tabular-nums"
+            <p class="mt-3.5 font-display text-2xl font-extrabold text-primary tabular-nums"
                x-text="loading && !loaded ? '…' : (finalPending === null ? '—' : finalPending)"></p>
             <p class="mt-1 text-xs text-muted">待终审资源</p>
           </a>
-          <a href="/review" class="bento-card p-5">
+          <a href="/review" class="glass-card glass-card-hover p-5">
             <div class="flex items-center justify-between gap-2">
               <span class="bento-icon">{{ icon('clipboard', 'w-5 h-5') }}</span>
               <span class="badge badge-slate">流转中</span>
             </div>
-            <p class="mt-3.5 text-2xl font-bold text-primary tabular-nums"
+            <p class="mt-3.5 font-display text-2xl font-extrabold text-primary tabular-nums"
                x-text="loading && !loaded ? '…' : (coPending === null ? '—' : coPending)"></p>
             <p class="mt-1 text-xs text-muted">协审中任务</p>
           </a>
-          <button type="button" @click="setTab('space')" class="bento-card p-5 text-left">
+          <button type="button" @click="setTab('space')" class="glass-card glass-card-hover p-5 text-left">
             <div class="flex items-center justify-between gap-2">
               <span class="bento-icon bento-icon-accent">{{ icon('book-open', 'w-5 h-5') }}</span>
               <span class="badge badge-accent" x-show="coursesPending !== null && coursesPending > 0" x-cloak>待审批</span>
             </div>
-            <p class="mt-3.5 text-2xl font-bold text-primary tabular-nums"
+            <p class="mt-3.5 font-display text-2xl font-extrabold text-primary tabular-nums"
                x-text="loading && !loaded ? '…' : (coursesPending === null ? '—' : coursesPending)"></p>
             <p class="mt-1 text-xs text-muted">待审批课程</p>
           </button>
-          <button type="button" @click="setTab('reports')" class="bento-card p-5 text-left">
+          <button type="button" @click="setTab('reports')" class="glass-card glass-card-hover p-5 text-left">
             <div class="flex items-center justify-between gap-2">
               <span class="bento-icon bento-icon-accent">{{ icon('flag', 'w-5 h-5') }}</span>
               <span class="badge badge-danger" x-show="reportsOpen !== null && reportsOpen > 0" x-cloak>需跟进</span>
             </div>
-            <p class="mt-3.5 text-2xl font-bold text-primary tabular-nums"
+            <p class="mt-3.5 font-display text-2xl font-extrabold text-primary tabular-nums"
                x-text="loading && !loaded ? '…' : (reportsOpen === null ? '—' : reportsOpen)"></p>
             <p class="mt-1 text-xs text-muted">待处理举报</p>
           </button>
@@ -75,18 +75,18 @@
       </section>
 
       <div class="grid gap-4 sm:grid-cols-2">
-        <a href="/admin/review" class="bento-card group block p-6">
+        <a href="/admin/review" class="glass-card glass-card-hover group block p-6">
           <div class="flex items-center gap-3.5">
             <span class="bento-icon shrink-0">{{ icon('shield', 'w-5 h-5') }}</span>
-            <h2 class="text-card-title text-primary transition-colors group-hover:text-brand-text">管理员终审</h2>
+            <h2 class="font-display text-card-title text-primary transition-colors group-hover:text-brand-text">管理员终审</h2>
             <span class="ml-auto text-disabled transition-transform group-hover:translate-x-0.5">{{ icon('chevron-right', 'w-5 h-5') }}</span>
           </div>
           <p class="mt-3 text-sm leading-6 text-muted">终审队列裁决（通过上架 / 驳回）、等待协审任务改派与直审、最近完成记录。</p>
         </a>
-        <a href="/review" class="bento-card group block p-6">
+        <a href="/review" class="glass-card glass-card-hover group block p-6">
           <div class="flex items-center gap-3.5">
             <span class="bento-icon shrink-0">{{ icon('clipboard', 'w-5 h-5') }}</span>
-            <h2 class="text-card-title text-primary transition-colors group-hover:text-brand-text">协审工作台</h2>
+            <h2 class="font-display text-card-title text-primary transition-colors group-hover:text-brand-text">协审工作台</h2>
             <span class="ml-auto text-disabled transition-transform group-hover:translate-x-0.5">{{ icon('chevron-right', 'w-5 h-5') }}</span>
           </div>
           <p class="mt-3 text-sm leading-6 text-muted">以协审员视角处理本人被指派的协审任务与预检详情。</p>
@@ -96,8 +96,8 @@
 
     {# ===== 空间管理：专业导入 / 课程审批 / 创建课程 ===== #}
     <div x-show="tab === 'space'" x-cloak class="space-y-6">
-      <div class="bento-card p-5" x-data="majorImport()">
-        <h2 class="text-sm font-semibold text-primary">专业批量导入</h2>
+      <div class="glass-card p-5 sm:p-6" x-data="majorImport()">
+        <h2 class="font-display text-sm font-semibold text-primary">专业批量导入</h2>
         <p class="mt-1 text-xs text-muted">
           粘贴 JSON（如 [{"name":"计算机科学与技术","code":"080901"}]）或逐行「名称,代码」（代码可省略）。按名称幂等去重。
         </p>
@@ -112,9 +112,9 @@
            class="mt-2.5 rounded-lg border border-danger-border bg-danger-soft px-3.5 py-2 text-sm text-danger"></p>
       </div>
 
-      <div class="bento-card p-5" x-data="adminCourses()" @admin:tab.window="onTab($event.detail)">
+      <div class="glass-card p-5 sm:p-6" x-data="adminCourses()" @admin:tab.window="onTab($event.detail)">
         <div class="flex flex-wrap items-center gap-2.5">
-          <h2 class="text-sm font-semibold text-primary">公共课程空间</h2>
+          <h2 class="font-display text-sm font-semibold text-primary">公共课程空间</h2>
           <span class="badge badge-slate tabular-nums" x-show="loaded" x-text="'共 ' + total + ' 门'"></span>
           <select x-model="status" @change="load()" aria-label="按状态过滤"
                   class="input-base ml-auto w-32">
@@ -185,8 +185,8 @@
         </nav>
       </div>
 
-      <div class="bento-card p-5" x-data="createCourse()" @admin:tab.window="onTab($event.detail)">
-        <h2 class="text-sm font-semibold text-primary">创建课程</h2>
+      <div class="glass-card p-5 sm:p-6" x-data="createCourse()" @admin:tab.window="onTab($event.detail)">
+        <h2 class="font-display text-sm font-semibold text-primary">创建课程</h2>
         <p class="mt-1 text-xs text-muted">管理员创建的课程直接开通（active），无需审批。</p>
         <div class="mt-3 grid gap-2.5 sm:grid-cols-2">
           <input type="text" x-model="form.name" placeholder="课程名（必填）" aria-label="课程名"
@@ -211,9 +211,9 @@
 
     {# ===== 用户治理：搜索 + 角色任命 / 信用裁决 / 信用明细 ===== #}
     <div x-show="tab === 'users'" x-cloak>
-      <div class="bento-card p-5" x-data="adminUsers()" @admin:tab.window="onTab($event.detail)">
+      <div class="glass-card p-5 sm:p-6" x-data="adminUsers()" @admin:tab.window="onTab($event.detail)">
         <div class="flex flex-wrap items-center gap-2.5">
-          <h2 class="text-sm font-semibold text-primary">用户治理</h2>
+          <h2 class="font-display text-sm font-semibold text-primary">用户治理</h2>
           <span class="badge badge-slate tabular-nums" x-show="loaded" x-text="'共 ' + total + ' 人'"></span>
           <div class="ml-auto flex gap-2">
             <input type="text" x-model="q" @keydown.enter="load()" placeholder="学号 / 昵称"
@@ -305,7 +305,7 @@
                           <div class="skeleton h-5 rounded-md"></div>
                         </div>
                         <p x-show="logs && !logs.length" x-cloak class="mt-1.5 text-xs text-muted">暂无信用记录。</p>
-                        <ul x-show="logs && logs.length" x-cloak
+                        <ul data-lenis-prevent x-show="logs && logs.length" x-cloak
                             class="mt-1.5 max-h-40 space-y-1 overflow-y-auto text-xs">
                           <template x-for="log in (logs || [])" :key="log.created_at + String(log.delta)">
                             <li class="flex items-center gap-2">
@@ -337,8 +337,8 @@
 
     {# ===== 平台配置：生效值可编辑保存（越界 422 展示 detail） ===== #}
     <div x-show="tab === 'config'" x-cloak>
-      <div class="bento-card p-5" x-data="adminConfig()" @admin:tab.window="onTab($event.detail)">
-        <h2 class="text-sm font-semibold text-primary">平台配置</h2>
+      <div class="glass-card p-5 sm:p-6" x-data="adminConfig()" @admin:tab.window="onTab($event.detail)">
+        <h2 class="font-display text-sm font-semibold text-primary">平台配置</h2>
         <p class="mt-1 text-xs text-muted">仅注册键可调；修改写审计日志，即时生效。</p>
         <div x-show="loading" x-cloak class="mt-3 space-y-2" aria-hidden="true">
           <div class="skeleton h-8 rounded-md"></div>
@@ -405,9 +405,9 @@
 
     {# ===== 举报处理：状态过滤 + 处理流转 ===== #}
     <div x-show="tab === 'reports'" x-cloak>
-      <div class="bento-card p-5" x-data="adminReports()" @admin:tab.window="onTab($event.detail)">
+      <div class="glass-card p-5 sm:p-6" x-data="adminReports()" @admin:tab.window="onTab($event.detail)">
         <div class="flex flex-wrap items-center gap-2.5">
-          <h2 class="text-sm font-semibold text-primary">举报处理</h2>
+          <h2 class="font-display text-sm font-semibold text-primary">举报处理</h2>
           <span class="badge badge-slate tabular-nums" x-show="loaded" x-text="'共 ' + total + ' 条'"></span>
           <select x-model="status" @change="load(1)" aria-label="按状态过滤"
                   class="input-base ml-auto w-32">
@@ -503,104 +503,106 @@
       </div>
     </div>
 
-    {# ===== 运营看板：指标卡组 + 近 7 天渐变平滑折线图 ===== #}
-    <div x-show="tab === 'dashboard'" x-cloak>
-      <div class="bento-card p-5" x-data="adminDashboard()" @admin:tab.window="onTab($event.detail)">
-        <h2 class="text-sm font-semibold text-primary">运营看板</h2>
-        <div x-show="loading" x-cloak class="mt-3 grid gap-3 sm:grid-cols-3" aria-hidden="true">
-          <div class="skeleton h-24 rounded-card"></div>
-          <div class="skeleton h-24 rounded-card"></div>
-          <div class="skeleton h-24 rounded-card"></div>
-        </div>
-        <p x-show="error" x-text="error" x-cloak
-           class="mt-3 rounded-lg border border-danger-border bg-danger-soft px-3.5 py-2 text-sm text-danger"></p>
-        <template x-if="data">
-          <div class="mt-4 space-y-6">
-            <div class="grid gap-3.5 sm:grid-cols-3">
-              <div class="card card-tinted p-4">
-                <div class="flex items-center gap-2.5">
-                  <span class="bento-icon h-9 w-9">{{ icon('users', 'w-4 h-4') }}</span>
-                  <p class="text-xs font-medium text-muted">用户总数</p>
-                </div>
-                <p class="mt-2.5 text-2xl font-bold text-primary tabular-nums" x-text="data.users.total"></p>
-                <p class="mt-1 text-xs text-muted tabular-nums"
-                   x-text="'今日新增 ' + data.users.new_today + ' · 今日活跃 ' + data.users.active_today"></p>
+    {# ===== 运营看板（打破三层外框套娃：6 枚直铺玻璃 KPI 卡 + 独立宽幅玻璃 7 日趋势卡） ===== #}
+    <div x-show="tab === 'dashboard'" x-cloak class="space-y-6"
+         x-data="adminDashboard()" @admin:tab.window="onTab($event.detail)">
+      <div x-show="loading" x-cloak class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" aria-hidden="true">
+        <div class="glass-card p-5"><div class="skeleton h-16 rounded-xl"></div></div>
+        <div class="glass-card p-5"><div class="skeleton h-16 rounded-xl"></div></div>
+        <div class="glass-card p-5"><div class="skeleton h-16 rounded-xl"></div></div>
+      </div>
+      <p x-show="error" x-text="error" x-cloak role="alert"
+         class="rounded-xl border border-danger-border bg-danger-soft px-3.5 py-2.5 text-sm text-danger"></p>
+      <template x-if="data">
+        <div class="space-y-6">
+          <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <div class="glass-card glass-card-hover p-5">
+              <div class="flex items-center gap-2.5">
+                <span class="bento-icon h-9 w-9">{{ icon('users', 'w-4 h-4') }}</span>
+                <p class="text-xs font-medium text-muted">用户总数</p>
               </div>
-              <div class="card card-tinted p-4">
-                <div class="flex items-center gap-2.5">
-                  <span class="bento-icon h-9 w-9">{{ icon('book-open', 'w-4 h-4') }}</span>
-                  <p class="text-xs font-medium text-muted">资源总数</p>
-                </div>
-                <p class="mt-2.5 text-2xl font-bold text-primary tabular-nums" x-text="data.content.resources_total"></p>
-                <p class="mt-1 text-xs tabular-nums"
-                   :class="data.content.resources_pending > 0 ? 'font-medium text-accent-text' : 'text-muted'"
-                   x-text="'审核积压 ' + data.content.resources_pending"></p>
-              </div>
-              <div class="card card-tinted p-4">
-                <div class="flex items-center gap-2.5">
-                  <span class="bento-icon h-9 w-9">{{ icon('chat', 'w-4 h-4') }}</span>
-                  <p class="text-xs font-medium text-muted">帖子总数</p>
-                </div>
-                <p class="mt-2.5 text-2xl font-bold text-primary tabular-nums" x-text="data.content.posts_total"></p>
-                <p class="mt-1 text-xs text-muted tabular-nums"
-                   x-text="'评论 ' + data.content.comments_total + ' · 待处理举报 ' + data.content.reports_open"></p>
-              </div>
-              <div class="card card-tinted p-4">
-                <div class="flex items-center gap-2.5">
-                  <span class="bento-icon bento-icon-accent h-9 w-9">{{ icon('sparkles', 'w-4 h-4') }}</span>
-                  <p class="text-xs font-medium text-muted">今日 AI 问答</p>
-                </div>
-                <p class="mt-2.5 text-2xl font-bold text-primary tabular-nums" x-text="data.ai.qa_today"></p>
-                <p class="mt-1 text-xs text-muted tabular-nums" x-text="'累计问答 ' + data.ai.qa_total"></p>
-              </div>
-              <div class="card card-tinted p-4">
-                <div class="flex items-center gap-2.5">
-                  <span class="bento-icon bento-icon-accent h-9 w-9">{{ icon('chart', 'w-4 h-4') }}</span>
-                  <p class="text-xs font-medium text-muted">今日 Token 消耗</p>
-                </div>
-                <p class="mt-2.5 text-2xl font-bold text-primary tabular-nums" x-text="data.ai.tokens_today"></p>
-              </div>
-              <div class="card card-tinted p-4">
-                <div class="flex items-center gap-2.5">
-                  <span class="bento-icon bento-icon-accent h-9 w-9">{{ icon('clock', 'w-4 h-4') }}</span>
-                  <p class="text-xs font-medium text-muted">今日平均延迟</p>
-                </div>
-                <p class="mt-2.5 text-2xl font-bold text-primary tabular-nums"
-                   x-text="(data.ai.avg_latency_ms_today / 1000).toFixed(1) + ' s'"></p>
-                <p class="mt-1 text-xs text-muted tabular-nums"
-                   x-text="data.ai.avg_latency_ms_today + ' ms'"></p>
-              </div>
+              <p class="mt-3 font-display text-2xl font-extrabold text-primary tabular-nums" x-text="data.users.total"></p>
+              <p class="mt-1 text-xs text-muted tabular-nums"
+                 x-text="'今日新增 ' + data.users.new_today + ' · 今日活跃 ' + data.users.active_today"></p>
             </div>
-            <div class="rounded-card border border-default bg-surface-raised p-4 sm:p-5">
-              <h3 class="text-xs font-semibold text-secondary">近 7 天趋势</h3>
-              <div x-ref="trendChart" class="mt-2 h-64 w-full" role="img" aria-label="近 7 天问答、发帖、上传趋势图"></div>
-              <details class="mt-3">
-                <summary class="cursor-pointer text-xs font-medium text-brand-text hover:underline">查看趋势数据表</summary>
-                <div class="mt-2.5 overflow-x-auto">
-                  <table class="w-full text-xs">
-                    <caption class="sr-only">近 7 天问答、发帖、上传数据</caption>
-                    <thead>
-                      <tr class="border-b border-default text-left text-muted">
-                        <th class="py-2 pr-3">日期</th><th class="py-2 pr-3">问答</th><th class="py-2 pr-3">发帖</th><th class="py-2">上传</th>
-                      </tr>
-                    </thead>
-                    <tbody class="divide-y divide-default tabular-nums">
-                      <template x-for="(day, index) in (data.trend.days || [])" :key="day">
-                        <tr>
-                          <td class="py-2 pr-3" x-text="day"></td>
-                          <td class="py-2 pr-3" x-text="data.trend.qa[index] || 0"></td>
-                          <td class="py-2 pr-3" x-text="data.trend.posts[index] || 0"></td>
-                          <td class="py-2" x-text="data.trend.uploads[index] || 0"></td>
-                        </tr>
-                      </template>
-                    </tbody>
-                  </table>
-                </div>
-              </details>
+            <div class="glass-card glass-card-hover p-5">
+              <div class="flex items-center gap-2.5">
+                <span class="bento-icon h-9 w-9">{{ icon('book-open', 'w-4 h-4') }}</span>
+                <p class="text-xs font-medium text-muted">资源总数</p>
+              </div>
+              <p class="mt-3 font-display text-2xl font-extrabold text-primary tabular-nums" x-text="data.content.resources_total"></p>
+              <p class="mt-1 text-xs tabular-nums"
+                 :class="data.content.resources_pending > 0 ? 'font-medium text-accent-text' : 'text-muted'"
+                 x-text="'审核积压 ' + data.content.resources_pending"></p>
+            </div>
+            <div class="glass-card glass-card-hover p-5">
+              <div class="flex items-center gap-2.5">
+                <span class="bento-icon h-9 w-9">{{ icon('chat', 'w-4 h-4') }}</span>
+                <p class="text-xs font-medium text-muted">帖子总数</p>
+              </div>
+              <p class="mt-3 font-display text-2xl font-extrabold text-primary tabular-nums" x-text="data.content.posts_total"></p>
+              <p class="mt-1 text-xs text-muted tabular-nums"
+                 x-text="'评论 ' + data.content.comments_total + ' · 待处理举报 ' + data.content.reports_open"></p>
+            </div>
+            <div class="glass-card glass-card-hover p-5">
+              <div class="flex items-center gap-2.5">
+                <span class="bento-icon bento-icon-accent h-9 w-9">{{ icon('sparkles', 'w-4 h-4') }}</span>
+                <p class="text-xs font-medium text-muted">今日 AI 问答</p>
+              </div>
+              <p class="mt-3 font-display text-2xl font-extrabold text-primary tabular-nums" x-text="data.ai.qa_today"></p>
+              <p class="mt-1 text-xs text-muted tabular-nums" x-text="'累计问答 ' + data.ai.qa_total"></p>
+            </div>
+            <div class="glass-card glass-card-hover p-5">
+              <div class="flex items-center gap-2.5">
+                <span class="bento-icon bento-icon-accent h-9 w-9">{{ icon('chart', 'w-4 h-4') }}</span>
+                <p class="text-xs font-medium text-muted">今日 Token 消耗</p>
+              </div>
+              <p class="mt-3 font-display text-2xl font-extrabold text-primary tabular-nums" x-text="data.ai.tokens_today"></p>
+            </div>
+            <div class="glass-card glass-card-hover p-5">
+              <div class="flex items-center gap-2.5">
+                <span class="bento-icon bento-icon-accent h-9 w-9">{{ icon('clock', 'w-4 h-4') }}</span>
+                <p class="text-xs font-medium text-muted">今日平均延迟</p>
+              </div>
+              <p class="mt-3 font-display text-2xl font-extrabold text-primary tabular-nums"
+                 x-text="(data.ai.avg_latency_ms_today / 1000).toFixed(1) + ' s'"></p>
+              <p class="mt-1 text-xs text-muted tabular-nums"
+                 x-text="data.ai.avg_latency_ms_today + ' ms'"></p>
             </div>
           </div>
-        </template>
-      </div>
+
+          <section class="glass-card p-5 sm:p-6">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h2 class="font-display text-base font-bold text-primary">近 7 天活跃趋势</h2>
+              <span class="badge badge-slate">问答 · 发帖 · 上传</span>
+            </div>
+            <div x-ref="trendChart" class="mt-3 h-72 w-full" role="img" aria-label="近 7 天问答、发帖、上传趋势图"></div>
+            <details class="mt-3 border-t border-default pt-3">
+              <summary class="cursor-pointer text-xs font-medium text-brand-text hover:underline">查看趋势数据表</summary>
+              <div class="mt-2.5 overflow-x-auto">
+                <table class="w-full text-xs">
+                  <caption class="sr-only">近 7 天问答、发帖、上传数据</caption>
+                  <thead>
+                    <tr class="border-b border-default text-left text-muted">
+                      <th class="py-2 pr-3">日期</th><th class="py-2 pr-3">问答</th><th class="py-2 pr-3">发帖</th><th class="py-2">上传</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-default tabular-nums">
+                    <template x-for="(day, index) in (data.trend.days || [])" :key="day">
+                      <tr>
+                        <td class="py-2 pr-3" x-text="day"></td>
+                        <td class="py-2 pr-3" x-text="data.trend.qa[index] || 0"></td>
+                        <td class="py-2 pr-3" x-text="data.trend.posts[index] || 0"></td>
+                        <td class="py-2" x-text="data.trend.uploads[index] || 0"></td>
+                      </tr>
+                    </template>
+                  </tbody>
+                </table>
+              </div>
+            </details>
+          </section>
+        </div>
+      </template>
     </div>
   </div>
 </div>

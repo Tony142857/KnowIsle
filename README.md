@@ -1,28 +1,30 @@
 # 知屿 KnowIsle · 智能课程知识社区
 
 > 以学生社区为驱动、以结构化 RAG-AI 为学习引擎的大学课程知识平台。
-> 详细设计见《知屿-智能课程知识社区-项目文档.md》（v3.12.0）。
+> 详细设计见《知屿-智能课程知识社区-项目文档.md》（v3.13.0）。
 > 进度跟踪见 [docs/开发进度与目标.md](docs/开发进度与目标.md)（每迭代更新）。
 
-技术栈：FastAPI + Jinja2/HTMX/Alpine.js + Tailwind CSS 3（Docker 多阶段预编译）+ GSAP 3.13 + KaTeX 0.16.21 + ECharts 5.6.0（双主题） · PostgreSQL 16 · Redis 7 · SeaweedFS（S3） · Chroma · ARQ · Docker Compose
+技术栈：FastAPI + Jinja2/HTMX/Alpine.js + Tailwind CSS 3 / esbuild（Docker 多阶段预编译）+ GSAP 3.12.7（含 ScrollTrigger & Flip）+ Lenis 1.1.20 + Floating UI 1.6.13 + canvas-confetti 1.9.3 + KaTeX 0.16.47 + ECharts 5.6.0（双主题） · PostgreSQL 16 · Redis 7 · SeaweedFS（S3） · Chroma · ARQ · Docker Compose
 
 ## 当前状态
 
-**v1.5 结项终极版（双主题品牌视觉、AI 学习工作台与全栈实跑交付）**（2026-12-14，feature 分支，阶段规划见 [docs/v1.5开发与优化计划.md](docs/v1.5开发与优化计划.md)）：
-- **品牌重塑与双主题设计体系**：确立「群岛连结 · 知识图谱」多岛群 SVG 品牌标识（`favicon.svg` + Windows `client/assets/icon.ico` + 8 款内置岛屿头像 `island-[1-8].svg`）；「晨屿」浅色（默认）×「夜屿」深色双主题语义令牌体系，`theme-init.js` `<head>` 首位同步注入实现刷新零闪烁持久化切换。
-- **构建、动效与排版全面本地化升级**：Docker 多阶段（`node:22-alpine`）预编译生产 CSS（`app/web/static/dist/app.css`，77,183 字节，SHA-256 `d69bd82c0be796131a0312d7c1b215410418db9828362ff2c4535f9175f3257d`），彻底告别运行时 Play CDN；本地钉版本引入 **GSAP 3.13 + ScrollTrigger**（严格遵守 `prefers-reduced-motion` 不加载与可见降级）、**KaTeX 0.16.21**（代码与数学公式隔离渲染及浏览器真实 `.katex` DOM）、自托管字体，全站 26 模板零内联脚本/内联事件/`style=`/外链。
-- **全站 26 模板重写与全功能覆盖**：首页 Bento 编辑风重塑与知识群岛 SVG 星座图；全局 **⌘K / Ctrl+K** 命令面板（快捷导航、主题切换与全站实时检索）；`/library/chat` 分栏历史问答抽屉（`GET /api/chat/history` 回放）；`/library/review` 交互式单选题自测实时判分与正确率统计；`/me` 岛屿成长横幅、个人资料编辑与 8 款岛屿头像弹窗（`PATCH /api/users/me`）、按 Tab 懒加载「我的发帖/贡献资料」（`GET /api/users/me/posts|resources`）；`/admin` 默认治理 KPI 首屏 + 双主题自适应 ECharts 7 天渐变趋势图。
-- **验收与实跑**：镜像升级为 `knowisle-app:1.5.0`（7 容器健康、`/healthz` 返回 `{"status":"ok"}`，零数据库迁移）；容器内 Ruff 全绿；`pytest` **681 passed, 3 skipped**（行覆盖率 **88%**）；真实 PG 并发集成 **1 passed**；离线 RAG 评测 **8/8 门槛全 true**（frozen Recall@5 = 0.8125 / optimized = 0.8646、nDCG@5 = 0.8640、权限泄漏 0、拒答率 1.0）；Node 前端契约 **30 passed, 0 failed**；Playwright + axe-core 容器内全量验证 **3 passed（546.77s）**——19 页面 × 5 视口 × 5 角色 × 浅/深双主题 axe 0 critical/serious、CSP 正常、键盘/200% 缩放/forced-colors/reduced-motion 通过，且**真实 DeepSeek API 全链路实跑通过**（LaTeX 公式流式问答 + KaTeX DOM + 引用溯源 + 历史回放 + 复习大纲/习题判分 + 投稿协审终审 + 帖子 AI 首答/摘要 + 双主题管理看板）；桌面客户端升级至 **1.5.0**（Docker + Wine 交叉构建并通过 `--version` 与 `--check`）。数据库已恢复为 `seed_demo.py --reset --with-materials` 干净满血演示态。
+**v1.6 结项展示终极美学版（「温润极光玻璃风」、4 层克制指针特效与全栈实跑封板）**（2026-12-18，feature 分支，实施蓝图见 [docs/v1.6开发与优化计划.md](docs/v1.6开发与优化计划.md)）：
+- **温润极光玻璃视觉体系与新品牌标识**：采用「方案 C · 温润极光玻璃风（晨屿·柔光玻璃 light 默认 × 夜屿·深海极光玻璃 dark）」，清理点阵噪点与重外框套娃（页面层级 ≤ 2 层）；确立「叠影琉璃书屿」全新 SVG 品牌 Logo（`favicon.svg` + `client/assets/icon.ico` + 8 款琉璃岛屿头像 `island-[1-8].svg`）；全站 83 枚 UI 图标经 Lucide 官方矢量包统一为 `1.75px` 细线体系并重塑极简玻璃微章空态。
+- **全本地化构建、4 层指针特效与平滑滚动**：Docker 多阶段（`node:22-alpine` + `esbuild` + `postcss`）产出双静态产物——`app/web/static/dist/app.css`（85,653 字节，SHA-256 `032de8a5f754dc083b0fa03b3fa61aef544e71906eca6c368c6df2269db03e0e`）与 `app/web/static/dist/fx.min.js`（37,340 字节，SHA-256 `7068406977e0eed6aa5acce58be9d74fedd56499e18778e1c8f1494b7240c26e`）；按需加载并锁仓 8 大前端库（GSAP 3.12.7 + ScrollTrigger + Flip、Lenis 1.1.20、Floating UI 1.6.13、canvas-confetti 1.9.3、KaTeX 0.16.47、Outfit 5.2.5 + Plus Jakarta Sans + JetBrains Mono）；桌面端落地 L1 极光流体阻尼画布 `#zy-aurora-canvas` + L2 玻璃高光边界折射 + L3 控件微磁吸 `±4px` + L4 展台轻 3D 倾角 `±2.2°`，严格配合 `prefers-reduced-motion` 跳过重脚本与 `data-lenis-prevent` 内部滚动隔离。
+- **架构 1 首页重构与全站 26 模板深度焕新**：废除首页右侧星座图谱与多网格堆砌，升级为「居中高定 Hero + ⌘K 玻璃搜索舱 + 同色系无缝 3-Tab 产品能力实时体验台（AI 溯源问答 / 考前智能自测 / 课程共建沉淀）+ 真实 `featured_courses` SSR 精选课程岛屿 + 4 格入口条 + 8:4 黄金比例热帖动态区」；课程空间支持章节知识树独立滚动 + `Flip` 网格/列表平滑重排；帖子采纳/悬赏结算触发 `canvas-confetti` 礼花动效；管理后台「运营看板」打破三层套娃，直铺 6 枚玻璃 KPI 卡与双主题毛玻璃提示框 ECharts 7 天趋势图（配套 `seed_demo.py` 近 7 天平滑曲线分布）。全站 26 模板严格维持 0 内联脚本/事件/`style=`/外链、0 硬编码色板与 Nginx CSP 合规。
+- **全量质量门禁与真实 LLM 实跑**：镜像升级为 `knowisle-app:1.6.0`（7 容器运行、`/healthz` 返回 `{"status":"ok"}`，零数据库迁移、API 契约零破坏）；容器内 Ruff 全绿；`pytest --cov=app` **688 passed, 4 skipped**（行覆盖率 **88%**）；隔离真实 PG 并发集成 **1 passed（3.24s）**；离线 RAG 黄金集评测 **8/8 门槛全 true**（frozen Recall@5 = 0.8125 / optimized `chunk_recall@5` = 0.8646、`hit@1` = 0.875、`mrr` = 0.8854、`ndcg@5` = 0.8640、权限泄漏 0、拒答率 1.0）；Node 前端与动效契约 **34 passed, 0 failed**；Playwright + axe-core 容器内全量验证 **4 passed（585.81s）**——覆盖 19 页面 × 5 视口（360/390/768/1280/1440px）× 5 角色 × 浅/深双主题（axe 0 critical/serious、CSP 正常）、键盘/200% 缩放/forced-colors/reduced-motion、Aurora 画布与三 Tab 展台交互、课程网格/列表 Flip 切换以及**真实 DeepSeek API 全链路**（LaTeX 流式问答 + `.katex` DOM + 原文溯源 + 历史回放 + 复习大纲/习题 + 投稿协审终审 + 发帖 AI 首答/摘要 + 双主题 ECharts 看板）；桌面客户端同步升级打包至 **1.6.0**。演示数据库已恢复 `seed_demo.py --reset --with-materials` 干净满血状态。
 
-### 视觉预览（v1.5 精选实机截图）
+### 视觉预览（v1.6 精选实机截图）
 
 | 场景 | 预览图 | 说明 |
 | --- | --- | --- |
-| 首页 · 晨屿浅色 | [home-light-desktop.png](docs/images/v15/home-light-desktop.png) | Bento 布局、知识群岛图谱、单行毛玻璃顶栏与 `⌘K` 检索 |
-| 首页 · 夜屿深色 | [home-dark-desktop.png](docs/images/v15/home-dark-desktop.png) | 深翠夜海配色与高对比度双主题同步 |
-| 课程空间 | [course-light-desktop.png](docs/images/v15/course-light-desktop.png) | 左树右工作台、章节筛选与资源网格/列表切换 |
-| AI 问答 · 浅色 / 深色 / 移动端 | [chat-light-desktop.png](docs/images/v15/chat-light-desktop.png) · [chat-dark-desktop.png](docs/images/v15/chat-dark-desktop.png) · [chat-mobile.png](docs/images/v15/chat-mobile.png) | 历史抽屉 + 流式问答 + 引用角标与 390px 移动布局 |
-| 审核工作台与双主题运营看板 | [review-desktop.png](docs/images/v15/review-desktop.png) · [admin-light-desktop.png](docs/images/v15/admin-light-desktop.png) · [admin-dark-desktop.png](docs/images/v15/admin-dark-desktop.png) | 终审队列与 `knowisle-light` / `knowisle-dark` 双主题 ECharts 趋势 |
+| 首页 · 晨屿浅色 / 夜屿深色 | [home-light-desktop.png](docs/images/v16/home-light-desktop.png) · [home-dark-desktop.png](docs/images/v16/home-dark-desktop.png) | 温润极光流体背景、叠影琉璃书屿 Logo、居中 Hero 舱与 3-Tab 实时体验台 |
+| 登录页 · 极光玻璃分屏 | [login-light-desktop.png](docs/images/v16/login-light-desktop.png) | 双栏毛玻璃认证卡、三步进度指示与零噪点极光视觉 |
+| 课程空间 | [course-light-desktop.png](docs/images/v16/course-light-desktop.png) | 左树 `data-lenis-prevent` + 琉璃胶囊 Tab + 网格/列表 Flip 切换 |
+| AI 问答 · 浅色 / 深色 / 移动端 | [chat-light-desktop.png](docs/images/v16/chat-light-desktop.png) · [chat-dark-desktop.png](docs/images/v16/chat-dark-desktop.png) · [chat-mobile.png](docs/images/v16/chat-mobile.png) | Studio 玻璃控制条、历史抽屉、真实 DeepSeek + KaTeX 公式渲染与 390px 响应式 |
+| 审核工作台与双主题运营看板 | [review-desktop.png](docs/images/v16/review-desktop.png) · [admin-light-desktop.png](docs/images/v16/admin-light-desktop.png) · [admin-dark-desktop.png](docs/images/v16/admin-dark-desktop.png) | 终审工作台与去套娃 6 KPI 玻璃卡 + 双主题 ECharts 近 7 天趋势图 |
+
+**v1.5 结项终极版**（2026-12-14，feature 分支，[docs/v1.5开发与优化计划.md](docs/v1.5开发与优化计划.md)）：完成「晨屿」浅色 ×「夜屿」深色双主题体系、Tailwind CSS Docker 多阶段预编译取代 Play CDN（`app.css` 77,183 字节）、本地化 GSAP/KaTeX/自托管字体、全站 26 模板重写、⌘K 全局命令面板、问答历史抽屉、交互式复习单选判分、个人头像与资料编辑及 `seed_demo.py --with-materials`；Ruff 全绿、pytest 681 passed + 3 skipped（88%）、PG 并发 1/1、RAG 8/8 gates、Node 30/30、Playwright 3/3（546.77s）、客户端 1.5.0；git tag `v1.5`。
 
 **v1.4 交互与显示复核**（2026-11-19，feature 分支，重点检查交互逻辑与页面显示）：在 v1.4 视觉/交互基座上完成第三轮全量复核，**不新增 API 路径**，仅给 `GET /api/posts/{id}` 增加可选 `count_view=false` 查询参数。修复：①**浏览量被轮询刷高**——AI 首答/经验摘要状态轮询改为 `count_view=false`，轮询不再重复计入 `view_count`；②**悬赏徽章重复**——求援帖采纳后同时显示“悬赏 N 分”与“已结算”，现只保留“已结算”；③**局部计数不刷新**——个人库上传资料后课程卡“份资料”、新建课程后学期“门课程”即时同步；④**发帖页返回链过期**——切换板块或恢复草稿后页头返回链/板块名同步更新；⑤**后台过滤残留**——课程审批/停用后按当前状态过滤重新拉取，不再留下过期行；⑥**可访问性与显示**——经验长廊 AI 摘要折叠标题对比度（axe serious）、个人中心自定义 Key 首屏表单闪现、课程申请/标签/克隆课程/经验模板字段缺失 label；⑦**关帖交互**——已关闭帖子隐藏评论回复入口，服务端仍保留最终校验。验收：容器内 Ruff 全绿；pytest **662 passed + 2 skipped**（覆盖率 87%）；Node 前端契约 **15/15**；Playwright 非 AI 门槛 **2/2**（全页面/axe/控制台/外联/横向溢出 + 键盘/200% 缩放/forced-colors/reduced-motion；19 页面 × 5 视口 × 5 类角色，axe 0 critical/serious、控制台 0 错误、0 外联），另人工走查登录/建课/上传/投稿/协审/终审/发帖/采纳/收藏/关注/搜索/管理后台/移动端；真实 DeepSeek Key 仍 401，AI 相关功能按 Owner 要求跳过验收。版本仍为 v1.4；数据库保留 `seed_demo.py` 演示数据（管理员 `20230001` + 4 个演示账号 + 5 个专业 + 3 门公共课程 + 9 篇演示帖），本轮临时账号/课程/文档/资源/帖子已清理；镜像 `knowisle-app:1.4.0` 重建后同步，`v1.4` tag 重指最终提交（不推送远程）；服务器仍为可选增补，不在本次目标内。
 
@@ -68,7 +70,7 @@ docker compose -f deploy/docker-compose.yml exec app python scripts/create_admin
   --student-no 20230001 --nickname 管理员 --email admin@stu.example.edu.cn
 docker compose -f deploy/docker-compose.yml exec app python scripts/init_majors.py scripts/majors.example.csv
 
-# 4.5 灌入完整演示数据（推荐，v1.5 满血演示态）：
+# 4.5 灌入完整演示数据（推荐，v1.6 满血演示态，含平滑近 7 天活跃曲线）：
 #     4 演示账号 + 3 门公共课程章节树 + 9 篇演示帖 + 3 份演示课件/12 切块 + 2 关注 + 2 问答
 docker compose -f deploy/docker-compose.yml exec app python scripts/seed_demo.py --with-materials
 
@@ -118,23 +120,23 @@ docker compose -f deploy/docker-compose.yml exec app python scripts/rebuild_rag_
 docker compose -f deploy/docker-compose.yml exec app \
   python scripts/rebuild_rag_index.py --yes --backup backups/rag/latest.json
 
-# 13.5 v1.5 双主题浏览器质量门槛（仅在测试容器安装依赖，不进生产镜像）
+# 13.5 v1.6 双主题浏览器与特效质量门槛（仅在测试容器安装依赖，不进生产镜像）
 docker run --rm --add-host=host.docker.internal:host-gateway \
   -v "D:/desktop/ZhiYu:/srv/knowisle" -w /srv/knowisle \
   mcr.microsoft.com/playwright/python:v1.55.0-noble \
-  sh -c "pip install -q -r requirements-dev.txt -r requirements-browser.txt && BASE_URL=http://host.docker.internal:8080 pytest -q tests/test_v15_browser.py -o cache_dir=/tmp/pytest_cache"
-# 精选双主题截图保存于：docs/images/v15/（共 9 张，已取代并清理 docs/images/v14/）
+  sh -c "pip install -q -r requirements-dev.txt -r requirements-browser.txt && BASE_URL=http://host.docker.internal:8080 pytest -q tests/test_v16_browser.py -o cache_dir=/tmp/pytest_cache"
+# 精选双主题截图保存于：docs/images/v16/（共 10 张，已取代并清理 docs/images/v15/）
 
 # 14. 停止 / 清理
 docker compose -f deploy/docker-compose.yml down          # 停止
 docker compose -f deploy/docker-compose.yml down -v       # 停止并删除数据卷（慎用）
 ```
 
-## 桌面客户端（v1.5，可选）
+## 桌面客户端（v1.6，可选）
 
-- 产物：`client/dist/知屿/知屿.exe`（PE32+ x86-64 GUI，4,395,173 字节）与同级 `settings.json`（整包 `23,606,593` 字节）；压缩包 `client/dist/知屿-1.5.0-win64.zip`（11,351,132 字节）。
-- 校验：`知屿.exe --version` 输出 `知屿 KnowIsle 1.5.0`；`知屿.exe --check` 输出 `{"version":"1.5.0",...,"pywebview":"ok"}`。
-- SHA-256：exe `c388255107109c1588ef22e7e547e0a1f931a807671a41b70c3b79f24ebfdea3`；zip `2e5908ec83a36b5a3177087d82e7d8f538bb9493134999d21c8390449b0dc969`。
+- 产物：`client/dist/知屿/知屿.exe`（PE32+ x86-64 GUI，4,433,574 字节）与同级 `settings.json`（整包 `23,644,994` 字节）；压缩包 `client/dist/知屿-1.6.0-win64.zip`（11,388,748 字节）。
+- 校验：`知屿.exe --version` 输出 `知屿 KnowIsle 1.6.0`；`知屿.exe --check` 输出 `{"version":"1.6.0",...,"pywebview":"ok"}`。
+- SHA-256：exe `c960815cd34549ab45d708c2f467a6c91c11b1caf27fd0cf18818cc0e099188b`；zip `0e3cca8856e53a80ad6e67a7783fc6f31247ee237b3dc01ad52027b82dc3212a`。
 - 运行：先启动 Docker Compose 服务端，再双击 `知屿.exe`；客户端是联网薄壳，不是自带服务端的单文件程序。
 - 构建/复现：`bash client/build_windows_in_docker.sh`（Docker + Wine + Windows Python，不写宿主机全局环境）；详见 [client/README.md](client/README.md)。
 
@@ -142,23 +144,23 @@ docker compose -f deploy/docker-compose.yml down -v       # 停止并删除数�
 
 ```
 app/            FastAPI 应用（api/ web/ core/ community/ identity/ moderation/ workers/ storage/）
-frontend/       Tailwind CSS 3 源码与主题令牌（仅在 Docker node:22-alpine 阶段编译，宿主机不保留 node_modules）
-client/         桌面客户端（pywebview 1.5.0；build_windows_in_docker.sh + version_info.txt + NSIS 脚本；dist/ 为构建产物）
+frontend/       Tailwind CSS 3 + esbuild 源码与主题令牌（仅在 Docker node:22-alpine 阶段编译，宿主机不保留 node_modules）
+client/         桌面客户端（pywebview 1.6.0；build_windows_in_docker.sh + version_info.txt + NSIS 脚本；dist/ 为构建产物）
 alembic/        数据库迁移
 deploy/         docker-compose.yml / nginx.conf / backup.sh / seaweedfs-s3.json
-docs/           开发进度与目标.md / v1.5开发与优化计划.md / 接口契约.md / 演示剧本与检查清单.md / images/v15/
+docs/           开发进度与目标.md / v1.6开发与优化计划.md / 接口契约.md / 演示剧本与检查清单.md / images/v16/
 scripts/        init_majors.py / create_admin.py / seed_demo.py / evaluate_rag.py / rebuild_rag_index.py
-tests/          pytest（含 test_v15_frontend.py / test_v15_browser.py）+ frontend_v13_pages.test.js / frontend_v15_core.test.js / frontend_v15_pages.test.js
+tests/          pytest（含 test_v16_frontend.py / test_v16_browser.py）+ frontend_v13_pages.test.js / frontend_v15_core.test.js / frontend_v15_pages.test.js / frontend_v16_fx.test.js
 ```
 
 ## 开发约定
 
 - Git 工作流：`main` 保护分支 + `feature/xxx` + PR（≥1 人 review，CI 通过才可合并）
 - Commit 规范：Conventional Commits（`feat:` / `fix:` / `refactor:` / `test:` / `docs:`）
-- 本地检查（均在容器内执行）：`ruff check app tests scripts && pytest -q`；前端页面脚本：`node --test tests/frontend_v13_pages.test.js tests/frontend_v15_core.test.js tests/frontend_v15_pages.test.js`
+- 本地检查（均在容器内执行）：`ruff check app tests scripts && pytest -q`；前端页面脚本：`node --test tests/frontend_v13_pages.test.js tests/frontend_v15_core.test.js tests/frontend_v15_pages.test.js tests/frontend_v16_fx.test.js`
 - 依赖分层：`requirements.txt` 为应用与 CI 共用；`requirements-ml.txt`（torch CPU + sentence-transformers）仅由 Dockerfile 装入镜像，应用代码对其一律惰性导入；`requirements-browser.txt`（Playwright 固定版本）仅供浏览器测试容器，不进生产镜像或 CI 默认依赖
-- 镜像引用固定：自建镜像按版本号命名（当前 `knowisle-app:1.5.0`，发版时手动递增，禁止 latest）；五个第三方镜像与 Dockerfile 基础镜像均以 `@sha256` digest 固定。pip/apt 依赖尚未完全锁定，不承诺异地重建逐字节一致
-- 前端资产与安全策略：Docker 多阶段（`node:22-alpine`）预编译 Tailwind CSS 至 `app/web/static/dist/app.css`（取代 Play CDN）；前端依赖全部本地化于 `app/web/static/vendor/`（htmx/alpine/echarts/marked/purify/highlight.js/GSAP 3.13 + ScrollTrigger/KaTeX 0.16.21 含字体）与 `app/web/static/fonts/`、`app/web/static/avatars/island-[1-8].svg`；`theme-init.js` 置于 `<head>` 首位负责「晨屿」浅色（默认）×「夜屿」深色零闪烁初始化；**页面 JS 一律外置为 `static/js/pages/*.js` 并在 `{% block head %}` 内同步加载**（模板内禁止内联脚本、内联事件处理器、`style=` 属性及外部 URL，Jinja 注入走 x-data 单引号/双引号安全属性或 `<script type="application/json" id="page-data">` 惰性块）——严格满足 Nginx CSP
+- 镜像引用固定：自建镜像按版本号命名（当前 `knowisle-app:1.6.0`，发版时手动递增，禁止 latest）；五个第三方镜像与 Dockerfile 基础镜像均以 `@sha256` digest 固定。pip/apt 依赖尚未完全锁定，不承诺异地重建逐字节一致
+- 前端资产与安全策略：Docker 多阶段（`node:22-alpine`）预编译 Tailwind CSS 至 `app/web/static/dist/app.css` 并通过 `esbuild` 打包互动/极光/滚动引擎至 `app/web/static/dist/fx.min.js`；前端依赖全部本地化于 `app/web/static/vendor/`（8 库：htmx/alpine/echarts/marked/purify/highlight.js/GSAP 3.12.7 + ScrollTrigger + Flip/Lenis 1.1.20/Floating UI 1.6.13/canvas-confetti 1.9.3/KaTeX 0.16.47 含字体）与 `app/web/static/fonts/`（含 Outfit 5.2.5、Plus Jakarta Sans、JetBrains Mono）、`app/web/static/avatars/island-[1-8].svg`；`theme-init.js` 置于 `<head>` 首位负责「晨屿」浅色（默认）×「夜屿」深色零闪烁初始化；**页面 JS 一律外置为 `static/js/pages/*.js` 并在 `{% block head %}` 内同步加载**（模板内禁止内联脚本、内联事件处理器、`style=` 属性及外部 URL，Jinja 注入走 x-data 单引号/双引号安全属性或 `<script type="application/json" id="page-data">` 惰性块）——严格满足 Nginx CSP
 - 容器内跑测试务必以 root + 隔离缓存目录执行（`docker run --user root -e RUFF_CACHE_DIR=/tmp/ruff_cache -e COVERAGE_FILE=/tmp/.coverage ... -o cache_dir=/tmp/pytest_cache`），避免污染工作区
 - Embedding 模型 bge-small-zh-v1.5 在镜像构建时预下载（经 hf-mirror），运行时 `HF_HUB_OFFLINE=1` 离线加载
 - 数据库迁移：`alembic revision --autogenerate -m "..."`，迁移随 app 容器启动自动执行

@@ -37,9 +37,9 @@
 <div class="grid gap-6 lg:grid-cols-12">
   {# 主舞台（8 列）：简介卡 + 预览舞台 #}
   <div class="space-y-6 lg:col-span-8">
-    <section class="card p-5 sm:p-6">
+    <section class="glass-card p-5 sm:p-6">
       <div class="flex flex-wrap items-center justify-between gap-2">
-        <h2 class="flex items-center gap-2 text-base font-bold text-primary">
+        <h2 class="flex items-center gap-2 font-display text-base font-bold text-primary">
           {{ icon('file-text', 'h-4 w-4 text-brand') }}
           <span>资料简介</span>
         </h2>
@@ -55,9 +55,9 @@
       </p>
     </section>
 
-    <section class="card p-5 sm:p-6">
+    <section class="glass-card p-5 sm:p-6">
       <div class="mb-4 flex items-center justify-between gap-2">
-        <h2 class="flex items-center gap-2 text-base font-bold text-primary">
+        <h2 class="flex items-center gap-2 font-display text-base font-bold text-primary">
           {{ icon('eye', 'h-4 w-4 text-brand') }}
           <span>在线预览舞台</span>
         </h2>
@@ -82,8 +82,8 @@
         </div>
       </div>
       {% else %}
-      <div class="empty-state py-14 text-sm">
-        {{ illo('shelf', 'mx-auto w-24 h-24') }}
+      <div class="empty-state py-12 text-sm">
+        {{ illo('shelf', 'mx-auto w-16 h-16 sm:w-20 sm:h-20') }}
         <p class="mt-3 font-medium text-secondary">当前文件格式或转换状态暂无可用在线预览</p>
         <p class="mt-1 text-xs text-muted">你可以点击上方「查看解析原文溯源」浏览切分文本，或直接下载原件阅读。</p>
       </div>
@@ -93,9 +93,9 @@
 
   {# 右侧黏性磨砂操作塔（4 列）：核心指标 + 下载/克隆/收藏/举报 + 星级评分 #}
   <aside class="space-y-4 lg:col-span-4 lg:sticky lg:top-20 lg:self-start" x-data="cloneBox({{ resource.id }})">
-    <div class="glass-panel p-5">
+    <div class="glass-card p-5">
       <div class="grid grid-cols-2 gap-2.5">
-        <div class="rounded-xl border border-default bg-surface-raised p-3">
+        <div class="rounded-xl bg-surface-inset p-3">
           <p class="flex items-center gap-1 text-[11px] font-medium text-muted">
             {{ icon('star-solid', 'h-3.5 w-3.5 text-accent-strong') }}
             <span>综合评分</span>
@@ -109,21 +109,21 @@
             <span class="text-xs font-normal text-muted">（{{ resource.rating_count }} 人）</span>
           </p>
         </div>
-        <div class="rounded-xl border border-default bg-surface-raised p-3">
+        <div class="rounded-xl bg-surface-inset p-3">
           <p class="flex items-center gap-1 text-[11px] font-medium text-muted">
             {{ icon('download', 'h-3.5 w-3.5 text-brand') }}
             <span>累计下载</span>
           </p>
           <p class="mt-1 text-base font-bold text-primary num">{{ resource.download_count }}</p>
         </div>
-        <div class="rounded-xl border border-default bg-surface-raised p-3">
+        <div class="rounded-xl bg-surface-inset p-3">
           <p class="flex items-center gap-1 text-[11px] font-medium text-muted">
             {{ icon('bookmark', 'h-3.5 w-3.5 text-brand') }}
             <span>收藏人数</span>
           </p>
           <p id="fav-count" class="mt-1 text-base font-bold text-primary num">{{ resource.fav_count }}</p>
         </div>
-        <div class="rounded-xl border border-default bg-surface-raised p-3">
+        <div class="rounded-xl bg-surface-inset p-3">
           <p class="flex items-center gap-1 text-[11px] font-medium text-muted">
             {{ icon('user', 'h-3.5 w-3.5 text-brand') }}
             <span>贡献同学</span>
@@ -132,7 +132,8 @@
         </div>
       </div>
 
-      <dl class="mt-4 space-y-2 border-t border-default pt-3 text-xs">
+      <div class="glass-divider my-4" aria-hidden="true"></div>
+      <dl class="space-y-2 text-xs">
         <div class="flex items-center justify-between">
           <dt class="text-muted">上传时间</dt>
           <dd class="font-medium text-secondary">
@@ -155,10 +156,11 @@
 
       {% if resource.review_status == 'approved' %}
       {# 下载通过 fetch 获取文件，积分不足或网络错误均留在本页 #}
-      <div class="mt-4 space-y-2.5 border-t border-default pt-4">
+      <div class="glass-divider my-4" aria-hidden="true"></div>
+      <div class="space-y-2.5">
         <div x-data="resourceDownload({{ resource.id }}, {{ resource.download_cost }}, {{ 'true' if resource.uploader_id == user.id else 'false' }})">
           <button type="button" @click="requestDownload()" :disabled="loading" :class="{'btn-loading': loading}"
-                  class="btn btn-primary w-full">
+                  class="btn btn-primary w-full" data-magnetic>
             {{ icon('download', 'h-4 w-4') }}
             <span x-text="loading ? '正在下载…' : '下载原件{{ '（' ~ resource.download_cost ~ ' 贡献分）' if resource.download_cost > 0 and resource.uploader_id != user.id else '' }}'"></span>
           </button>
@@ -200,7 +202,7 @@
          class="fixed inset-0 z-50 flex items-center justify-center modal-backdrop p-4"
          @click.self="cloneOpen = false"
          @keydown.escape.window="cloneOpen = false">
-      <div class="modal-panel w-full max-w-md rounded-2xl border border-strong bg-surface-elevated p-5 shadow-lift">
+      <div class="modal-panel glass-elevated w-full max-w-md rounded-2xl p-5 sm:p-6" data-lenis-prevent>
         <h2 class="text-base font-bold text-primary">克隆到个人库</h2>
         <p class="mt-1 text-xs text-muted">克隆后资料进入你的个人知识库，可随时向 AI 提问与生成自测，不影响原公共资源。</p>
 
@@ -238,7 +240,7 @@
 
     {# 五星评分卡 #}
     {% if resource.review_status == 'approved' and resource.uploader_id != user.id %}
-    <div class="card p-5" x-data="ratingBox({{ resource.id }}, {{ my_rating or 0 }})">
+    <div class="glass-card p-5" x-data="ratingBox({{ resource.id }}, {{ my_rating or 0 }})">
       <h3 class="text-sm font-bold text-primary">我的评分</h3>
       <p class="mt-0.5 text-xs text-muted">点击星级为这份资料质量打分</p>
       <div class="mt-3 flex items-center gap-1.5" role="radiogroup" aria-label="为资料评分">

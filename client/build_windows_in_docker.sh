@@ -7,12 +7,12 @@
 #   bash client/build_windows_in_docker.sh
 #
 # 产物：client/dist/知屿/知屿.exe、client/dist/知屿/settings.json、
-#       client/dist/知屿-1.5.0-win64.zip
+#       client/dist/知屿-1.6.0-win64.zip
 
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-IMAGE="${KNOWISLE_IMAGE:-knowisle-app:1.5.0}"
+IMAGE="${KNOWISLE_IMAGE:-knowisle-app:1.6.0}"
 CONTAINER="${KNOWISLE_BUILD_CONTAINER:-knowisle-winbuild}"
 WINPY=/opt/winpy
 WINEPREFIX=/opt/wineprefix
@@ -71,7 +71,7 @@ import zipfile
 
 root = "/srv/knowisle/client/dist"
 src = os.path.join(root, "知屿")
-out = os.path.join(root, "知屿-1.5.0-win64.zip")
+out = os.path.join(root, "知屿-1.6.0-win64.zip")
 with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as zf:
     for dirpath, _dirnames, filenames in os.walk(src):
         for filename in filenames:

@@ -10,7 +10,7 @@
 {# 评论树递归渲染（楼中楼）；采纳卡以 brand-border 标识；depth>=4 不再缩进防深层嵌套崩版 #}
 {% macro comment_node(node, post, is_author, logged_in, depth=0) %}
 {% set c = node.comment %}
-<div class="comment-node bento-card p-5 {{ 'border-brand-border ring-1 ring-brand-border' if c.is_accepted else '' }}"
+<div class="comment-node glass-card p-4 sm:p-5 {{ 'border-brand-border ring-1 ring-brand-border' if c.is_accepted else '' }}"
      id="comment-{{ c.id }}"
      x-data="commentBox({{ c.id }}, {{ node.score }}, {{ node.my_vote }},
                         {{ 'true' if logged_in else 'false' }},
@@ -77,7 +77,7 @@
 
   {# 子评论层级线：depth>=4 起不再缩进防深层嵌套崩版 #}
   {% if node.children %}
-  <div class="comment-children mt-3.5 space-y-3 {{ 'ml-4 border-l-2 border-default pl-4' if depth < 4 else '' }}">
+  <div class="comment-children mt-3.5 space-y-3 {{ 'ml-4 comment-thread-line pl-4' if depth < 4 else '' }}">
     {% for child in node.children %}{{ comment_node(child, post, is_author, logged_in, depth + 1) }}{% endfor %}
   </div>
   {% endif %}
@@ -94,6 +94,7 @@
 </script>
 
 {% set _b_label = {'qa': '知屿问答', 'discuss': '讨论区', 'experience': '经验长廊', 'bounty': '资料求援'}[post.board] %}
+<div class="mx-auto max-w-3xl">
 {% call page_header(post.title, back_href='/boards/' ~ post.board, back_label=_b_label, eyebrow='社区讨论 · ' ~ _b_label) %}
   <span class="contents" x-data="{ accepted: {{ 'true' if post.accepted_comment_id else 'false' }} }"
         @zy:accepted.window="accepted = true">
@@ -135,7 +136,7 @@
 </div>
 
 {# 帖子正文 + 点赞/收藏/精华/举报组件 #}
-<article class="bento-card p-6 sm:p-7 animate-fade-up"
+<article class="glass-card p-5 sm:p-7 animate-fade-up"
          x-data="voteBox('post', {{ post.id }}, {{ vote_score }}, {{ my_vote }},
                          {{ 'true' if user else 'false' }})">
   <div class="md-body text-sm leading-7 text-primary"
@@ -190,7 +191,7 @@
 <div class="mt-6 ai-card-brand p-6 animate-fade-up">
   <div class="flex flex-wrap items-center gap-2">
     <span class="badge badge-brand">{{ icon('sparkles', 'w-3 h-3 mr-0.5') }}AI</span>
-    <h2 class="text-sm font-semibold text-primary">AI 助教首答</h2>
+    <h2 class="font-display text-sm font-semibold text-primary">AI 助教首答</h2>
     <span class="badge badge-accent">AI 生成，仅供参考</span>
   </div>
   {% set md_ns = namespace(text='') %}
@@ -231,7 +232,7 @@
      x-data="aiPoll({{ post.id }}, 'answer', '{{ ai_status }}')" x-init="start()">
   <div class="flex flex-wrap items-center gap-2">
     <span class="badge badge-brand">{{ icon('sparkles', 'w-3 h-3 mr-0.5') }}AI</span>
-    <h2 class="text-sm font-semibold text-primary">AI 助教首答</h2>
+    <h2 class="font-display text-sm font-semibold text-primary">AI 助教首答</h2>
     <span class="badge badge-accent">AI 生成，仅供参考</span>
   </div>
   <div x-show="status === 'pending'" class="mt-3.5 flex items-center gap-3 text-sm text-secondary">
@@ -256,7 +257,7 @@
 <div class="mt-6 ai-card-accent p-6 animate-fade-up">
   <div class="flex flex-wrap items-center gap-2">
     <span class="badge badge-accent">{{ icon('sparkles', 'w-3 h-3 mr-0.5') }}AI</span>
-    <h2 class="text-sm font-semibold text-primary">AI 摘要</h2>
+    <h2 class="font-display text-sm font-semibold text-primary">AI 摘要</h2>
     <span class="badge badge-slate">AI 生成，仅供参考</span>
   </div>
   <div class="md-body mt-3.5 text-sm leading-7 text-primary"
@@ -267,7 +268,7 @@
      x-data="summaryPoll({{ post.id }}, '{{ summary_status }}')" x-init="start()">
   <div class="flex flex-wrap items-center gap-2">
     <span class="badge badge-accent">{{ icon('sparkles', 'w-3 h-3 mr-0.5') }}AI</span>
-    <h2 class="text-sm font-semibold text-primary">AI 摘要</h2>
+    <h2 class="font-display text-sm font-semibold text-primary">AI 摘要</h2>
     <span class="badge badge-slate">AI 生成，仅供参考</span>
   </div>
   <div x-show="status === 'pending'" class="mt-3.5 flex items-center gap-3 text-sm text-secondary">
@@ -289,7 +290,7 @@
 {# 评论区 #}
 <section class="mt-8">
   <div class="flex items-baseline justify-between gap-3">
-    <h2 class="text-section-title text-primary">
+    <h2 class="font-display text-section-title text-primary">
       评论 <span class="badge badge-slate ml-1 tabular-nums" id="comment-count">{{ comment_count }}</span>
     </h2>
     <p class="text-xs text-muted">支持 Markdown、KaTeX 公式与代码高亮</p>
@@ -297,21 +298,21 @@
 
   {% if user %}
   {% if post.status != 'closed' %}
-  <div class="bento-card mt-4 p-4 sm:p-5" id="comment-composer" x-data="commentComposer()">
+  <div class="glass-card mt-4 p-4 sm:p-5" id="comment-composer" x-data="commentComposer()">
     <textarea x-model="content" rows="3" placeholder="写下你的回答 / 看法…" aria-label="评论内容"
               class="input-base"></textarea>
     <div class="mt-3 flex items-center gap-2">
-      <button @click="submit()" :disabled="loading" class="btn btn-primary">发表评论</button>
+      <button @click="submit()" :disabled="loading" class="btn btn-primary" data-magnetic>发表评论</button>
       <span x-show="error" x-text="error" x-cloak class="text-xs text-danger"></span>
     </div>
   </div>
   {% else %}
-  <p class="bento-card mt-4 p-4 text-sm text-muted">
+  <p class="glass-card mt-4 p-4 text-sm text-muted">
     帖子已关闭，无法发表评论。
   </p>
   {% endif %}
   {% else %}
-  <p class="bento-card mt-4 p-4 text-sm text-muted">
+  <p class="glass-card mt-4 p-4 text-sm text-muted">
     <a href="/login" class="font-medium text-brand-text underline">登录</a> 后参与评论与点赞。
   </p>
   {% endif %}
@@ -323,7 +324,7 @@
     {% endfor %}
   </div>
   {% else %}
-  <div class="empty-state bg-surface-raised mt-4 py-12" id="comment-empty">
+  <div class="empty-state glass-card mt-4 py-12" id="comment-empty">
     {{ icon('message', 'mx-auto w-10 h-10 text-brand-text opacity-45') }}
     <p class="mt-2.5 text-sm font-medium text-secondary">暂无评论，来抢沙发分享你的看法吧。</p>
     {% if user and post.status != 'closed' %}
@@ -334,10 +335,11 @@
   </div>
   {% endif %}
 </section>
+</div>
 
 {% if user %}
 <template id="comment-node-tpl">
-  <div class="comment-node bento-card p-5" @zy:accepted.window="handleAccepted($event.detail)">
+  <div class="comment-node glass-card p-4 sm:p-5" @zy:accepted.window="handleAccepted($event.detail)">
     <div class="comment-head flex flex-wrap items-center gap-2 text-xs text-muted">
       <span data-slot="avatar"></span>
       <span class="font-medium text-secondary" data-slot="nickname"></span>

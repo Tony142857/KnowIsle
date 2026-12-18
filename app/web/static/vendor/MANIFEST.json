@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-14T08:21:08.515Z",
+  "generated_at": "2026-12-15T05:45:50.736Z",
   "libraries": [
     {
       "name": "gsap",
@@ -21,6 +21,11 @@
           "path": "app/web/static/vendor/gsap/LICENSE.txt",
           "size": 72533,
           "sha256": "89a8d1e8001fd6bbe12b340815c195216d3786e5391391989bebb9d998dbbd18"
+        },
+        {
+          "path": "app/web/static/vendor/gsap/Flip.min.js",
+          "size": 25004,
+          "sha256": "993c2a56eb7007ff3096c6214b13ab2aeb29969bb6004cf6b3e8712dfd0049ac"
         }
       ]
     },
@@ -210,6 +215,78 @@
           "path": "app/web/static/fonts/LICENSE-jetbrains-mono.txt",
           "size": 4524,
           "sha256": "403581b69dac5cff4079205e01c6b467e56af449ecbd7247693ddb1baafa005b"
+        }
+      ]
+    },
+    {
+      "name": "canvas-confetti",
+      "version": "1.9.3",
+      "license": "ISC",
+      "source": "npm:canvas-confetti@1.9.3",
+      "files": [
+        {
+          "path": "app/web/static/vendor/confetti/confetti.browser.min.js",
+          "size": 10650,
+          "sha256": "7f6b1faefb882516f68305eac43d6656cc711434bbe6274e6bb4d88d338f017a"
+        },
+        {
+          "path": "app/web/static/vendor/confetti/LICENSE.txt",
+          "size": 743,
+          "sha256": "fd44477c30a832a1dee9ef0b6cfb34677fbe5ef58c0cf655d27c646f11bb2f7a"
+        }
+      ]
+    },
+    {
+      "name": "lenis",
+      "version": "1.1.20",
+      "license": "MIT",
+      "source": "npm:lenis@1.1.20 (bundled into dist/fx.min.js)",
+      "files": [
+        {
+          "path": "app/web/static/vendor/lenis/LICENSE.txt",
+          "size": 1096,
+          "sha256": "bba15b1137346a73ed8c35e7f20961a69e0ed842d956a50339240c3e7b08c089"
+        }
+      ]
+    },
+    {
+      "name": "@floating-ui/dom",
+      "version": "1.6.13",
+      "license": "MIT",
+      "source": "npm:@floating-ui/dom@1.6.13 (bundled into dist/fx.min.js)",
+      "files": [
+        {
+          "path": "app/web/static/vendor/floating-ui/LICENSE.txt",
+          "size": 1089,
+          "sha256": "0e4c9a9b6c71019cbbea3bdc20b01223110a9035700f9c960c8fcbf78c2325ce"
+        }
+      ]
+    },
+    {
+      "name": "@fontsource/outfit",
+      "version": "5.2.5",
+      "license": "OFL-1.1",
+      "source": "npm:@fontsource/outfit@5.2.5",
+      "files": [
+        {
+          "path": "app/web/static/fonts/outfit-latin-500-normal.woff2",
+          "size": 13300,
+          "sha256": "9b044dce8848d629fe9f7fd8b93422aeb84959a5332ba5b6b5813d1c85df59b0"
+        },
+        {
+          "path": "app/web/static/fonts/outfit-latin-600-normal.woff2",
+          "size": 14096,
+          "sha256": "91e2575375089ff57f6bcd05f9d4fc7f93d3b23aaa732f2cd695e92a8999ec7b"
+        },
+        {
+          "path": "app/web/static/fonts/outfit-latin-700-normal.woff2",
+          "size": 14064,
+          "sha256": "5d052120cf7c7a97ca65c1fa1066f045e01aa6c9fed7da1b312eba4fd975f158"
+        },
+        {
+          "path": "app/web/static/fonts/LICENSE-outfit.txt",
+          "size": 4314,
+          "sha256": "18aabf190848725e2576eefb5c29ba06aac1029d02132252a7f312eac2e50cf3"
         }
       ]
     }

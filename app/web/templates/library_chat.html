@@ -6,60 +6,68 @@
 {% endblock %}
 {% from "_brand.html" import brand_mark %}
 {% from "_icons.html" import icon %}
-{% from "_page_header.html" import page_header %}
 {% block content %}
 <script type="application/json" id="page-data">{{ {"course_id": course.id, "course_name": course.name, "default_scope": default_scope} | tojson }}</script>
 <div x-data="chatPage()" x-init="init()">
-  {% call page_header(course.name ~ ' · AI 问答',
-                      subtitle='RAG 检索增强 · 回答附行内引用角标与原文精准溯源',
-                      back_href='/library' if course.scope == 'personal' else '/courses/' ~ course.id,
-                      back_label='返回个人知识库' if course.scope == 'personal' else '返回课程空间',
-                      icon='chat') %}
-    <button type="button" @click="toggleHistory()" :aria-expanded="historyOpen" aria-controls="chat-history-drawer"
-            class="btn btn-ghost btn-sm">
-      {{ icon('history', 'h-4 w-4') }}
-      <span>历史记录</span>
-      <span x-show="historyTotal > 0" x-cloak class="badge badge-slate" x-text="historyTotal"></span>
-    </button>
-    <button type="button" @click="newChat()" class="btn btn-secondary btn-sm">
-      {{ icon('plus', 'h-4 w-4') }}
-      <span>新对话</span>
-    </button>
-    <div class="flex max-w-full items-center gap-1 overflow-x-auto rounded-full border border-brand-border bg-brand-soft p-1 text-xs"
-         role="radiogroup" aria-label="检索范围">
-      {% set scope_options = [('personal', '个人库'), ('public', '公共库'), ('mixed', '混合')]
-         if course.scope == 'personal' else [('public', '公共库'), ('mixed', '混合')] %}
-      {% for key, label in scope_options %}
-      <label class="shrink-0 cursor-pointer rounded-full px-3 py-1.5 transition-colors duration-island ease-island has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand-400"
-             :class="scope === '{{ key }}' ? 'bg-brand-600 text-white font-semibold shadow-sm' : 'text-secondary hover:text-brand'">
-        <input type="radio" name="scope" value="{{ key }}" x-model="scope" class="sr-only" :disabled="sending">
-        {{ label }}
-      </label>
-      {% endfor %}
-    </div>
-  {% endcall %}
+  {# ===== 一体化玻璃 Studio 控制条（合并页头、范围切换与额度提示） ===== #}
+  <header class="chat-studio-bar mb-4 px-4 py-3 sm:px-5" data-motion="page-header">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <div class="min-w-0">
+        <a href="{{ '/library' if course.scope == 'personal' else '/courses/' ~ course.id }}"
+           class="inline-flex items-center gap-1 text-xs font-medium text-muted transition-colors hover:text-brand">
+          {{ icon('arrow-left', 'h-3.5 w-3.5') }}
+          <span>{{ '返回个人知识库' if course.scope == 'personal' else '返回课程空间' }}</span>
+        </a>
+        <div class="mt-0.5 flex flex-wrap items-baseline gap-2">
+          <h1 class="font-display text-lg font-bold text-primary sm:text-xl">当前课程：{{ course.name }}</h1>
+          <span class="text-xs text-muted" x-text="scopeText()"></span>
+        </div>
+      </div>
 
-  <section aria-label="当前问答范围与额度"
-           class="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-brand-border bg-brand-soft px-4 py-2.5 text-xs text-secondary">
-    <p class="flex flex-wrap items-center gap-1.5">
-      <span class="font-semibold text-primary">当前课程：{{ course.name }}</span>
-      <span aria-hidden="true">·</span>
-      <span x-text="scopeText()"></span>
-    </p>
-    <p class="flex flex-wrap items-center gap-2">
-      <span x-show="quota" x-text="quotaText()" class="font-medium text-brand-text"></span>
-      <span x-show="quotaError" x-cloak role="alert" class="text-danger">额度信息暂不可用</span>
-      <button type="button" x-show="quotaError" x-cloak @click="loadQuota()" class="font-medium text-brand underline">重试</button>
-      <a href="/me" class="font-semibold text-brand underline underline-offset-2 hover:opacity-80">查看额度</a>
-    </p>
-  </section>
+      <div class="flex flex-wrap items-center gap-2">
+        <div class="glass-pill-track max-w-full overflow-x-auto text-xs" role="radiogroup" aria-label="检索范围">
+          {% set scope_options = [('personal', '个人库'), ('public', '公共库'), ('mixed', '混合')]
+             if course.scope == 'personal' else [('public', '公共库'), ('mixed', '混合')] %}
+          {% for key, label in scope_options %}
+          <label class="showcase-tab shrink-0 cursor-pointer has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand-400"
+                 :class="scope === '{{ key }}' ? 'showcase-tab-active' : ''">
+            <input type="radio" name="scope" value="{{ key }}" x-model="scope" class="sr-only" :disabled="sending">
+            {{ label }}
+          </label>
+          {% endfor %}
+        </div>
+
+        <button type="button" @click="toggleHistory()" :aria-expanded="historyOpen" aria-controls="chat-history-drawer"
+                class="btn btn-ghost btn-sm">
+          {{ icon('history', 'h-4 w-4') }}
+          <span>历史</span>
+          <span x-show="historyTotal > 0" x-cloak class="badge badge-slate" x-text="historyTotal"></span>
+        </button>
+
+        <button type="button" @click="newChat()" class="btn btn-secondary btn-sm">
+          {{ icon('plus', 'h-4 w-4') }}
+          <span>新对话</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-default pt-2 text-xs text-muted">
+      <span>RAG 检索增强 · 点击回答中的 [1][2] 角标精准定位讲义原文</span>
+      <p class="flex flex-wrap items-center gap-2">
+        <span x-show="quota" x-text="quotaText()" class="font-medium text-brand-text"></span>
+        <span x-show="quotaError" x-cloak role="alert" class="text-danger">额度信息暂不可用</span>
+        <button type="button" x-show="quotaError" x-cloak @click="loadQuota()" class="font-medium text-brand underline">重试</button>
+        <a href="/me" class="font-semibold text-brand hover:underline">查看额度</a>
+      </p>
+    </div>
+  </header>
 
   <div class="flex flex-col gap-4 lg:flex-row lg:items-start">
     {# 左侧可折叠历史问答记录抽屉 #}
-    <aside id="chat-history-drawer" x-show="historyOpen" x-cloak
-           class="chat-history-drawer w-full shrink-0 p-4 lg:sticky lg:top-20 lg:w-72"
+    <aside id="chat-history-drawer" x-show="historyOpen" x-cloak data-lenis-prevent
+           class="glass-card w-full shrink-0 p-4 lg:sticky lg:top-20 lg:w-72"
            aria-label="历史问答记录">
-      <div class="flex items-center justify-between gap-2 pb-3 border-b border-default">
+      <div class="flex items-center justify-between gap-2 border-b border-default pb-3">
         <div class="flex items-center gap-2">
           {{ icon('history', 'h-4 w-4 text-brand') }}
           <h2 class="text-sm font-bold text-primary">历史问答记录</h2>
@@ -75,11 +83,6 @@
           </button>
         </div>
       </div>
-
-      <button type="button" @click="newChat()" class="btn btn-ghost btn-sm mt-3 w-full">
-        {{ icon('plus', 'h-4 w-4') }}
-        <span>发起新对话</span>
-      </button>
 
       <div x-show="historyLoading && !historyItems.length" class="mt-3 space-y-2.5" aria-busy="true">
         <div class="skeleton h-14 w-full rounded-xl"></div>
@@ -97,7 +100,7 @@
         本课程还没有历史问答记录，提出第一个问题试试吧。
       </p>
 
-      <ul x-show="historyItems.length" class="mt-3 max-h-[42vh] space-y-1.5 overflow-y-auto pr-1 lg:max-h-[54vh]">
+      <ul x-show="historyItems.length" data-lenis-prevent class="mt-3 max-h-[42vh] space-y-1.5 overflow-y-auto pr-1 lg:max-h-[56vh]">
         <template x-for="item in historyItems" :key="item.id">
           <li>
             <button type="button" @click="selectHistory(item)"
@@ -123,14 +126,15 @@
       </button>
     </aside>
 
-    {# 右侧主对话区与悬浮输入舱 #}
+    {# 右侧主对话区与悬浮玻璃输入舱 #}
     <div class="min-w-0 flex-1">
-      <div class="relative">
+      <div class="glass-card relative overflow-hidden">
         <div x-ref="msgBox" @scroll="onScroll()" @click="onMessageClick($event)" :aria-busy="sending" aria-label="对话记录"
-             class="chat-stream-shell h-[50vh] space-y-5 overflow-y-auto p-4 sm:h-[58vh] sm:p-6">
+             data-lenis-prevent
+             class="h-[54vh] space-y-5 overflow-y-auto p-4 sm:h-[60vh] sm:p-6">
           <div x-show="!messages.length" class="mx-auto max-w-2xl py-8 text-center sm:py-12">
-            {{ brand_mark('mx-auto h-12 w-12 shadow-card rounded-2xl') }}
-            <h2 class="mt-4 text-base font-bold text-primary">基于「{{ course.name }}」资料库提问</h2>
+            {{ brand_mark('mx-auto h-12 w-12') }}
+            <h2 class="font-display mt-4 text-base font-bold text-primary">基于「{{ course.name }}」资料库提问</h2>
             <p class="mt-1.5 text-xs leading-relaxed text-muted">
               回答基于知识切片实时检索，行内附可点击编号角标，一键跳转原文出处核验。
             </p>
@@ -152,7 +156,7 @@
               </div>
 
               <div x-show="msg.role === 'ai'" class="flex flex-col items-start gap-3">
-                <div class="card w-full max-w-full px-4 py-3.5 sm:max-w-[90%] sm:px-5 sm:py-4">
+                <div class="w-full max-w-full rounded-2xl border border-default bg-surface-inset px-4 py-3.5 sm:max-w-[90%] sm:px-5 sm:py-4">
                   <div class="mb-2.5 flex items-center justify-between gap-2 text-xs text-muted">
                     <span class="inline-flex items-center gap-1.5 font-semibold text-primary">
                       {{ brand_mark('h-4 w-4 shrink-0') }}
@@ -212,10 +216,10 @@
                       <span class="cite-index-badge" x-text="'[' + (idx + 1) + ']'"></span>
                       <div class="min-w-0 flex-1 text-xs">
                         <p class="flex flex-wrap items-center gap-1.5">
-                          <span x-show="c.file_name" class="font-semibold text-primary truncate max-w-[14rem]" x-text="c.file_name"></span>
+                          <span x-show="c.file_name" class="max-w-[14rem] truncate font-semibold text-primary" x-text="c.file_name"></span>
                           <span x-show="c.chapter" class="badge badge-brand" x-text="c.chapter"></span>
                           <span x-show="c.section" class="badge badge-slate" x-text="c.section"></span>
-                          <span x-show="c.page_num != null" class="text-muted num" x-text="'第 ' + c.page_num + ' 页'"></span>
+                          <span x-show="c.page_num != null" class="num text-muted" x-text="'第 ' + c.page_num + ' 页'"></span>
                           <span class="badge" :class="c.source_scope === 'public' ? 'badge-accent' : 'badge-brand'"
                                 x-text="c.source_scope === 'public' ? '公共库' : '个人库'"></span>
                           <span x-show="c.uploader" class="badge badge-slate" x-text="'by ' + c.uploader"></span>

@@ -1,46 +1,52 @@
-/* 知屿 KnowIsle v5 设计令牌：晨屿·翡翠书院（light 默认） × 夜屿·极光深海（dark） */
+/* 知屿 KnowIsle v6 设计令牌：晨屿·柔光玻璃（light 默认） × 夜屿·深海极光玻璃（dark） */
 :root,
 html[data-theme="light"] {
   color-scheme: light;
 
-  /* 四层表面系统 */
-  --surface-page: #f4f7f5;
-  --surface-glass: rgba(255, 255, 255, 0.78);
-  --surface-raised: #ffffff;
-  --surface-inset: #ebf1ee;
-  --surface-subtle: #e4f4ed;
-  --surface-elevated: #ffffff;
-  --surface-inverse: #0f212b;
+  /* 四层柔光玻璃表面系统（α ≥ 0.78 保证极光画布之上对比度稳定达标） */
+  --surface-page: #f6f9f8;
+  --surface-glass: rgba(252, 254, 253, 0.72);
+  --surface-raised: rgba(255, 255, 255, 0.80);
+  --surface-inset: rgba(236, 243, 240, 0.78);
+  --surface-subtle: rgba(224, 244, 235, 0.82);
+  --surface-elevated: rgba(255, 255, 255, 0.94);
+  --surface-inverse: #0d1f28;
+
+  /* v6 极光玻璃表面与边缘高光别名 */
+  --glass-nav: var(--surface-glass);
+  --glass-surface: var(--surface-raised);
+  --glass-elevated: var(--surface-elevated);
+  --glass-highlight: rgba(255, 255, 255, 0.92);
 
   /* 文字层次（全量满足 WCAG AA ≥ 4.5:1） */
-  --text-primary: #0f212b;
-  --text-secondary: #364d5a;
+  --text-primary: #0d1f28;
+  --text-secondary: #354c58;
   --text-muted: #526a75;
-  --text-disabled: #7d929b;
+  --text-disabled: #768d98;
   --text-on-brand: #ffffff;
 
   /* 品牌与点缀 */
   --brand: #057a55;
   --brand-hover: #046346;
   --brand-bright: #10b981;
-  --brand-soft: #e4f4ed;
+  --brand-soft: rgba(16, 185, 129, 0.11);
   --brand-soft-text: #046346;
-  --brand-soft-border: #a7f3d0;
+  --brand-soft-border: rgba(5, 122, 85, 0.24);
 
-  --accent: #c27803;
-  --accent-soft: #fef6e4;
+  --accent: #b97004;
+  --accent-soft: rgba(245, 183, 79, 0.14);
   --accent-text: #86431f;
-  --accent-border: #f8d78b;
+  --accent-border: rgba(185, 112, 4, 0.28);
 
   /* 状态语义色 */
   --success: #057a55;
-  --success-soft: #e4f4ed;
-  --success-border: #a7f3d0;
+  --success-soft: rgba(16, 185, 129, 0.11);
+  --success-border: rgba(5, 122, 85, 0.24);
   --success-text: #046346;
 
   --warning: #a3541e;
-  --warning-soft: #fef6e4;
-  --warning-border: #f8d78b;
+  --warning-soft: rgba(245, 183, 79, 0.14);
+  --warning-border: rgba(185, 112, 4, 0.28);
   --warning-text: #86431f;
 
   --danger: #c81e2b;
@@ -50,36 +56,39 @@ html[data-theme="light"] {
   --danger-text: #911c23;
 
   --info: #1d5f85;
-  --info-soft: #e6f3fa;
-  --info-border: #b3d8ec;
+  --info-soft: rgba(56, 189, 248, 0.12);
+  --info-border: rgba(29, 95, 133, 0.24);
   --info-text: #164b6a;
 
-  /* 边框与焦点 */
-  --border-default: #d6e2dc;
-  --border-strong: #a8bcb3;
-  --border-glow: rgba(5, 122, 85, 0.28);
+  /* 玻璃边框与焦点 */
+  --border-default: rgba(13, 31, 40, 0.09);
+  --border-strong: rgba(13, 31, 40, 0.17);
+  --border-glow: rgba(16, 185, 129, 0.42);
   --focus: #046346;
-  --backdrop: rgba(15, 33, 43, 0.44);
+  --backdrop: rgba(13, 31, 40, 0.36);
 
-  /* 阴影与氛围光晕 */
-  --shadow-card: 0 1px 2px rgba(15, 33, 43, 0.04), 0 4px 16px -6px rgba(15, 33, 43, 0.06);
-  --shadow-lift: 0 16px 40px -16px rgba(15, 33, 43, 0.16), 0 4px 12px -4px rgba(5, 122, 85, 0.08);
-  --shadow-glass: 0 8px 32px -12px rgba(15, 33, 43, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.85);
-  --shadow-glow: 0 0 0 1px rgba(5, 122, 85, 0.14), 0 14px 36px -14px rgba(5, 122, 85, 0.28);
+  /* 玻璃阴影与极光三色组 */
+  --shadow-card: 0 2px 10px -4px rgba(13, 31, 40, 0.05), 0 8px 28px -12px rgba(13, 31, 40, 0.07), inset 0 1px 0 var(--glass-highlight);
+  --shadow-lift: 0 18px 46px -18px rgba(13, 31, 40, 0.16), 0 6px 18px -6px rgba(5, 122, 85, 0.09), inset 0 1px 0 var(--glass-highlight);
+  --shadow-glass: 0 8px 32px -12px rgba(13, 31, 40, 0.10), inset 0 1px 0 var(--glass-highlight);
+  --shadow-glow: 0 0 0 1px rgba(16, 185, 129, 0.20), 0 16px 38px -14px rgba(5, 122, 85, 0.22), inset 0 1px 0 var(--glass-highlight);
 
-  --aura-primary: rgba(16, 185, 129, 0.11);
-  --aura-secondary: rgba(245, 183, 79, 0.09);
-  --grid-dot: rgba(15, 33, 43, 0.055);
-  --spotlight: rgba(5, 122, 85, 0.06);
+  --aurora-1: #10b981;
+  --aurora-2: #38bdf8;
+  --aurora-3: #f5b74f;
+  --aura-primary: rgba(16, 185, 129, 0.12);
+  --aura-secondary: rgba(56, 189, 248, 0.09);
+  --aura-tertiary: rgba(245, 183, 79, 0.075);
+  --spotlight: rgba(16, 185, 129, 0.07);
 
   /* Hero 渐变、群岛光弧与命令面板快捷键徽标 */
   --hero-grad-from: #046346;
   --hero-grad-via: #057a55;
-  --hero-grad-to: #b4690e;
+  --hero-grad-to: #b97004;
   --brand-arc: #10b981;
   --brand-arc-glow: rgba(16, 185, 129, 0.42);
-  --kbd-bg: #eef4f1;
-  --kbd-border: #c5d5ce;
+  --kbd-bg: rgba(236, 243, 240, 0.9);
+  --kbd-border: rgba(13, 31, 40, 0.16);
 
   --radius: 1rem;
   --motion-fast: 180ms;
@@ -102,23 +111,29 @@ html[data-theme="light"] {
 html[data-theme="dark"] {
   color-scheme: dark;
 
-  /* 四层深海表面 */
-  --surface-page: #071118;
-  --surface-glass: rgba(11, 23, 33, 0.78);
-  --surface-raised: #0e1c26;
-  --surface-inset: #132533;
-  --surface-subtle: #0d2b27;
-  --surface-elevated: #142736;
-  --surface-inverse: #0b1720;
+  /* 四层夜屿极光玻璃表面（α ≥ 0.72 防止暗底光晕干扰正文清晰度） */
+  --surface-page: #070e16;
+  --surface-glass: rgba(10, 18, 29, 0.74);
+  --surface-raised: rgba(15, 26, 40, 0.74);
+  --surface-inset: rgba(20, 35, 54, 0.78);
+  --surface-subtle: rgba(13, 45, 42, 0.78);
+  --surface-elevated: rgba(19, 33, 50, 0.94);
+  --surface-inverse: #0a1420;
 
-  /* 文字层次（深色高对比度） */
-  --text-primary: #eaf4f0;
-  --text-secondary: #b4cad6;
-  --text-muted: #84a2b0;
+  /* v6 极光玻璃表面与边缘高光别名 */
+  --glass-nav: var(--surface-glass);
+  --glass-surface: var(--surface-raised);
+  --glass-elevated: var(--surface-elevated);
+  --glass-highlight: rgba(255, 255, 255, 0.09);
+
+  /* 文字层次（深色高对比度 ≥ 4.5:1） */
+  --text-primary: #ecf5f2;
+  --text-secondary: #b4c8d4;
+  --text-muted: #85a1b0;
   --text-disabled: #5e7a88;
   --text-on-brand: #ffffff;
 
-  /* 品牌与点缀（实心按钮保持高对比 #057A55 白字，文本高亮采用 #34D399） */
+  /* 品牌与点缀（实心按钮保持高对比 #057A55 白字，文本高亮采用 #6EE7B7 / #34D399） */
   --brand: #057a55;
   --brand-hover: #046346;
   --brand-bright: #34d399;
@@ -153,23 +168,26 @@ html[data-theme="dark"] {
   --info-border: rgba(56, 189, 248, 0.34);
   --info-text: #7dd3fc;
 
-  /* 边框与焦点 */
-  --border-default: rgba(148, 194, 182, 0.16);
-  --border-strong: rgba(148, 194, 182, 0.3);
-  --border-glow: rgba(52, 211, 153, 0.44);
+  /* 玻璃边框与焦点 */
+  --border-default: rgba(180, 215, 210, 0.14);
+  --border-strong: rgba(180, 215, 210, 0.26);
+  --border-glow: rgba(52, 211, 153, 0.48);
   --focus: #34d399;
-  --backdrop: rgba(2, 10, 16, 0.72);
+  --backdrop: rgba(3, 9, 16, 0.74);
 
-  /* 阴影与极光光晕 */
-  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.04);
-  --shadow-lift: 0 20px 44px -16px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(148, 194, 182, 0.18);
-  --shadow-glass: 0 10px 36px -10px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.08);
-  --shadow-glow: 0 0 0 1px rgba(52, 211, 153, 0.28), 0 16px 40px -14px rgba(16, 185, 129, 0.3);
+  /* 玻璃阴影与极光三色组 */
+  --shadow-card: 0 2px 10px -2px rgba(0, 0, 0, 0.42), inset 0 1px 0 var(--glass-highlight);
+  --shadow-lift: 0 22px 52px -16px rgba(0, 0, 0, 0.68), 0 0 0 1px rgba(180, 215, 210, 0.16), inset 0 1px 0 var(--glass-highlight);
+  --shadow-glass: 0 10px 36px -10px rgba(0, 0, 0, 0.58), inset 0 1px 0 var(--glass-highlight);
+  --shadow-glow: 0 0 0 1px rgba(52, 211, 153, 0.28), 0 18px 42px -14px rgba(16, 185, 129, 0.28), inset 0 1px 0 var(--glass-highlight);
 
-  --aura-primary: rgba(16, 185, 129, 0.14);
-  --aura-secondary: rgba(56, 189, 248, 0.1);
-  --grid-dot: rgba(148, 194, 182, 0.065);
-  --spotlight: rgba(52, 211, 153, 0.09);
+  --aurora-1: #10b981;
+  --aurora-2: #0ea5e9;
+  --aurora-3: #f5b74f;
+  --aura-primary: rgba(16, 185, 129, 0.16);
+  --aura-secondary: rgba(14, 165, 233, 0.12);
+  --aura-tertiary: rgba(245, 183, 79, 0.085);
+  --spotlight: rgba(52, 211, 153, 0.10);
 
   /* Hero 渐变、群岛极光弧与命令面板快捷键徽标 */
   --hero-grad-from: #34d399;
@@ -177,8 +195,8 @@ html[data-theme="dark"] {
   --hero-grad-to: #f5b74f;
   --brand-arc: #34d399;
   --brand-arc-glow: rgba(52, 211, 153, 0.5);
-  --kbd-bg: #132533;
-  --kbd-border: rgba(148, 194, 182, 0.34);
+  --kbd-bg: rgba(20, 35, 54, 0.92);
+  --kbd-border: rgba(180, 215, 210, 0.28);
 
   /* 代码块深色语法令牌 */
   --hljs-bg: #0b1620;

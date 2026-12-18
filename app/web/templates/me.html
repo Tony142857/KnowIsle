@@ -43,7 +43,7 @@
 
       <div class="min-w-0 flex-1">
         <div class="flex flex-wrap items-center gap-2">
-          <h2 class="text-xl font-extrabold text-primary" x-text="profile.nickname">{{ user.nickname }}</h2>
+          <h2 class="font-display text-xl font-extrabold text-primary" x-text="profile.nickname">{{ user.nickname }}</h2>
           <span class="badge badge-brand">
             {{ icon('trophy', 'w-3 h-3') }}
             <span>Lv{{ growth.level }}</span>
@@ -68,17 +68,17 @@
       <div class="grid w-full grid-cols-3 gap-2.5 sm:w-auto sm:gap-3" role="group" aria-label="成长数据">
         <div class="me-stat-glass flex min-w-0 flex-col items-center px-3 py-3 text-center sm:min-w-24">
           <span class="text-brand" aria-hidden="true">{{ icon('trophy', 'h-4 w-4') }}</span>
-          <p class="mt-1 text-2xl font-extrabold text-brand num">Lv{{ growth.level }}</p>
+          <p class="mt-1 font-display text-2xl font-extrabold text-brand num">Lv{{ growth.level }}</p>
           <p class="mt-0.5 text-xs text-muted">等级</p>
         </div>
         <div class="me-stat-glass flex min-w-0 flex-col items-center px-3 py-3 text-center sm:min-w-24">
           <span class="text-accent-strong" aria-hidden="true">{{ icon('star-solid', 'h-4 w-4') }}</span>
-          <p class="mt-1 text-2xl font-extrabold text-primary num" x-text="score">{{ user.score }}</p>
+          <p class="mt-1 font-display text-2xl font-extrabold text-primary num" x-text="score">{{ user.score }}</p>
           <p class="mt-0.5 text-xs text-muted">贡献分</p>
         </div>
         <div class="me-stat-glass flex min-w-0 flex-col items-center px-3 py-3 text-center sm:min-w-24">
           <span class="{{ 'text-brand' if user.credit >= 80 else 'text-danger' }}" aria-hidden="true">{{ icon('shield', 'h-4 w-4') }}</span>
-          <p class="mt-1 text-2xl font-extrabold num {{ 'text-brand' if user.credit >= 80 else 'text-danger' }}">{{ user.credit }}</p>
+          <p class="mt-1 font-display text-2xl font-extrabold num {{ 'text-brand' if user.credit >= 80 else 'text-danger' }}">{{ user.credit }}</p>
           <p class="mt-0.5 text-xs text-muted">信用分</p>
         </div>
       </div>
@@ -112,27 +112,27 @@
     </div>
   </section>
 
-  {# ===== 5 Tab 分区导航 ===== #}
-  <nav class="page-tabs mt-6" role="tablist" aria-label="个人中心功能分组">
-    {% for key, label in [
-      ('overview', '概览与成长'),
-      ('content', '我的内容'),
-      ('social', '收藏与关注'),
-      ('notifications', '站内通知'),
-      ('ai', 'AI 额度与模型 Key'),
+  {# ===== 5 Tab 分区琉璃导航 ===== #}
+  <nav class="page-tabs glass-tabs mt-6" role="tablist" aria-label="个人中心功能分组">
+    {% for key, label, ic in [
+      ('overview', '概览与成长', 'chart'),
+      ('content', '我的内容', 'folder'),
+      ('social', '收藏与关注', 'bookmark'),
+      ('notifications', '站内通知', 'bell'),
+      ('ai', 'AI 额度与模型 Key', 'key'),
     ] %}
     <button type="button" role="tab" @click="setTab('{{ key }}')" :aria-selected="tab === '{{ key }}'"
             @keydown.right.prevent="nextTab(1)" @keydown.left.prevent="nextTab(-1)"
             @keydown.home.prevent="firstTab()" @keydown.end.prevent="lastTab()"
-            class="page-tab">{{ label }}</button>
+            class="page-tab">{{ icon(ic, 'h-3.5 w-3.5') }}<span>{{ label }}</span></button>
     {% endfor %}
   </nav>
 
   {# ===== Tab 1：概览与成长（成长维度 ECharts + 积分明细） ===== #}
   <section x-show="tab === 'overview'" class="mt-5 space-y-5">
-    <div class="card p-5 sm:p-6">
+    <div class="glass-card p-5 sm:p-6">
       <div class="flex flex-wrap items-center justify-between gap-2">
-        <h2 class="flex items-center gap-2 text-base font-bold text-primary">
+        <h2 class="flex items-center gap-2 font-display text-base font-bold text-primary">
           <span class="text-brand">{{ icon('chart', 'h-4 w-4') }}</span>
           <span>成长贡献维度分布</span>
         </h2>
@@ -144,9 +144,9 @@
       <div x-show="!logsLoaded || chartHasData" class="mt-3 h-56 w-full" id="me-growth-chart" role="img" aria-label="成长贡献维度分布图"></div>
     </div>
 
-    <div id="score-logs" class="card scroll-mt-20 p-5 sm:p-6" :aria-busy="logsLoading">
+    <div id="score-logs" class="glass-card scroll-mt-20 p-5 sm:p-6" :aria-busy="logsLoading">
       <div class="flex items-center justify-between gap-2">
-        <h2 class="flex items-center gap-2 text-base font-bold text-primary">
+        <h2 class="flex items-center gap-2 font-display text-base font-bold text-primary">
           <span class="text-brand">{{ icon('list', 'h-4 w-4') }}</span>
           <span>积分明细</span>
         </h2>
@@ -189,9 +189,9 @@
   {# ===== Tab 2：我的内容（我的发帖 / 我的贡献资料 / 我的问答历史） ===== #}
   <section x-show="tab === 'content'" x-cloak class="mt-5 space-y-5">
     {# 我的发帖 #}
-    <div class="card p-5 sm:p-6" :aria-busy="myPostsLoading">
+    <div class="glass-card p-5 sm:p-6" :aria-busy="myPostsLoading">
       <div class="flex flex-wrap items-center justify-between gap-2">
-        <h2 class="flex items-center gap-2 text-base font-bold text-primary">
+        <h2 class="flex items-center gap-2 font-display text-base font-bold text-primary">
           <span class="text-brand">{{ icon('message', 'h-4 w-4') }}</span>
           <span>我的发帖</span>
           <span class="badge badge-slate num" x-text="myPostsTotal">0</span>
@@ -232,9 +232,9 @@
     </div>
 
     {# 我的贡献资料 #}
-    <div class="card p-5 sm:p-6" :aria-busy="myResourcesLoading">
+    <div class="glass-card p-5 sm:p-6" :aria-busy="myResourcesLoading">
       <div class="flex flex-wrap items-center justify-between gap-2">
-        <h2 class="flex items-center gap-2 text-base font-bold text-primary">
+        <h2 class="flex items-center gap-2 font-display text-base font-bold text-primary">
           <span class="text-brand">{{ icon('upload', 'h-4 w-4') }}</span>
           <span>我的贡献资料</span>
           <span class="badge badge-slate num" x-text="myResourcesTotal">0</span>
@@ -274,9 +274,9 @@
     </div>
 
     {# 我的 AI 问答历史 #}
-    <div class="card p-5 sm:p-6" :aria-busy="myChatsLoading">
+    <div class="glass-card p-5 sm:p-6" :aria-busy="myChatsLoading">
       <div class="flex flex-wrap items-center justify-between gap-2">
-        <h2 class="flex items-center gap-2 text-base font-bold text-primary">
+        <h2 class="flex items-center gap-2 font-display text-base font-bold text-primary">
           <span class="text-brand">{{ icon('history', 'h-4 w-4') }}</span>
           <span>我的问答历史</span>
           <span class="badge badge-slate num" x-text="myChatsTotal">0</span>
@@ -319,8 +319,8 @@
 
   {# ===== Tab 3：收藏与关注 ===== #}
   <section x-show="tab === 'social'" x-cloak class="mt-5 space-y-5">
-    <div class="card p-5 sm:p-6" :aria-busy="favsLoading">
-      <h2 class="flex items-center gap-2 text-base font-bold text-primary">
+    <div class="glass-card p-5 sm:p-6" :aria-busy="favsLoading">
+      <h2 class="flex items-center gap-2 font-display text-base font-bold text-primary">
         <span class="text-brand">{{ icon('bookmark', 'h-4 w-4') }}</span>
         <span>我的收藏</span>
       </h2>
@@ -333,7 +333,7 @@
         <button type="button" @click="loadFavs(favsLoaded)" class="ml-2 font-semibold underline">重试</button>
       </div>
       <div x-show="favsLoaded && !favs.length" x-cloak class="empty-state mt-4 flex flex-col items-center">
-        {{ illo('shelf', 'w-24 h-24') }}
+        {{ illo('shelf', 'w-16 h-16 sm:w-20 sm:h-20') }}
         <p class="mt-3 text-sm text-muted">暂无收藏。在资源详情页或帖子详情页点击「收藏」即可加入。</p>
         <a href="/majors" class="btn btn-primary btn-sm mt-3">去课程空间逛逛</a>
       </div>
@@ -383,8 +383,8 @@
       </div>
     </div>
 
-    <div class="card p-5 sm:p-6" :aria-busy="followsLoading">
-      <h2 class="flex items-center gap-2 text-base font-bold text-primary">
+    <div class="glass-card p-5 sm:p-6" :aria-busy="followsLoading">
+      <h2 class="flex items-center gap-2 font-display text-base font-bold text-primary">
         <span class="text-brand">{{ icon('graduation-cap', 'h-4 w-4') }}</span>
         <span>我的关注</span>
       </h2>
@@ -397,7 +397,7 @@
         <button type="button" @click="loadFollows(followsLoaded)" class="ml-2 font-semibold underline">重试</button>
       </div>
       <div x-show="followsLoaded && !follows.length" x-cloak class="empty-state mt-4 flex flex-col items-center">
-        {{ illo('island', 'w-24 h-24') }}
+        {{ illo('island', 'w-16 h-16 sm:w-20 sm:h-20') }}
         <p class="mt-3 text-sm text-muted">暂无关注。在课程空间页点击「关注课程」即可订阅动态。</p>
         <a href="/majors" class="btn btn-secondary btn-sm mt-3">去找感兴趣的课程</a>
       </div>
@@ -449,9 +449,9 @@
 
   {# ===== Tab 4：站内通知（保留 #notifications 锚点契约） ===== #}
   <section id="notifications" x-show="tab === 'notifications'" x-cloak
-           class="card mt-5 scroll-mt-20 p-5 sm:p-6" :aria-busy="notifsLoading || notifActionLoading">
+           class="glass-card mt-5 scroll-mt-20 p-5 sm:p-6" :aria-busy="notifsLoading || notifActionLoading">
     <div class="flex items-center gap-3">
-      <h2 class="flex items-center gap-2 text-base font-bold text-primary">
+      <h2 class="flex items-center gap-2 font-display text-base font-bold text-primary">
         <span class="text-brand">{{ icon('bell', 'h-4 w-4') }}</span>
         <span>站内通知</span>
       </h2>
@@ -473,7 +473,7 @@
     </div>
 
     <div x-show="notifsLoaded && !notifs.length" x-cloak class="empty-state mt-4 flex flex-col items-center">
-      {{ illo('inbox', 'w-24 h-24') }}
+      {{ illo('inbox', 'w-16 h-16 sm:w-20 sm:h-20') }}
       <p class="mt-3 text-sm text-muted">暂无通知。去问答区互动，被回复或采纳都会在这里提醒你。</p>
       <a href="/boards/qa" class="btn btn-secondary btn-sm mt-3">去知屿问答逛逛</a>
     </div>
@@ -500,8 +500,8 @@
 
   {# ===== Tab 5：AI 额度与自定义模型 Key ===== #}
   <section x-show="tab === 'ai'" x-cloak class="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-2">
-    <div class="card p-5 sm:p-6" :aria-busy="exchangeLoading">
-      <h2 class="flex items-center gap-2 text-base font-bold text-primary">
+    <div class="glass-card p-5 sm:p-6" :aria-busy="exchangeLoading">
+      <h2 class="flex items-center gap-2 font-display text-base font-bold text-primary">
         <span class="text-brand">{{ icon('sparkles', 'h-4 w-4') }}</span>
         <span>AI 额度</span>
       </h2>
@@ -547,8 +547,8 @@
       </template>
     </div>
 
-    <div class="card p-5 sm:p-6" :aria-busy="keyLoading">
-      <h2 class="flex items-center gap-2 text-base font-bold text-primary">
+    <div class="glass-card p-5 sm:p-6" :aria-busy="keyLoading">
+      <h2 class="flex items-center gap-2 font-display text-base font-bold text-primary">
         <span class="text-brand">{{ icon('key', 'h-4 w-4') }}</span>
         <span>自定义模型 Key</span>
       </h2>
@@ -616,11 +616,11 @@
   <div id="profile-modal" x-show="profileOpen" x-cloak @click.self="if (!profileSaving) profileOpen = false"
        role="dialog" aria-modal="true" aria-labelledby="profile-modal-title"
        class="fixed inset-0 z-50 flex items-center justify-center modal-backdrop p-4 animate-fade-in">
-    <form @submit.prevent="saveProfile()"
-          class="modal-panel w-full max-w-lg animate-scale-in rounded-2xl border border-strong bg-surface-elevated p-5 shadow-lift"
+    <form @submit.prevent="saveProfile()" data-lenis-prevent
+          class="modal-panel glass-elevated w-full max-w-lg animate-scale-in rounded-2xl p-5 sm:p-6"
           :aria-busy="profileSaving">
       <div class="flex items-center justify-between gap-2">
-        <h2 id="profile-modal-title" class="text-base font-bold text-primary">编辑个人资料与岛屿头像</h2>
+        <h2 id="profile-modal-title" class="font-display text-base font-bold text-primary">编辑个人资料与岛屿头像</h2>
         <button type="button" @click="profileOpen = false" :disabled="profileSaving"
                 class="icon-button !h-8 !w-8" aria-label="关闭弹窗">
           {{ icon('x', 'h-4 w-4') }}
@@ -641,7 +641,7 @@
                     :aria-label="'选择岛屿头像 ' + (idx + 1)"
                     class="avatar-picker-btn"
                     :class="profileForm.avatar_url === url ? 'avatar-picker-active' : ''">
-              <img :src="url" alt="" class="h-11 w-11 rounded-full object-cover">
+              <img :src="url" alt="" class="h-12 w-12 rounded-full object-cover">
             </button>
           </template>
         </div>

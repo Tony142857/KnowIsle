@@ -133,6 +133,15 @@ function makePageContext(url = '/', extra = {}) {
         update(el) { motionCalls.push(['update', el]); },
         tabs(el) { motionCalls.push(['tabs', el]); },
         highlight(el) { motionCalls.push(['highlight', el]); },
+        celebrate(opts) {
+          motionCalls.push(['celebrate', opts]);
+          return Promise.resolve(true);
+        },
+        flipLayout(targets, mutateFn, opts) {
+          motionCalls.push(['flipLayout', targets, opts]);
+          if (typeof mutateFn === 'function') mutateFn();
+          return Promise.resolve(true);
+        },
       },
       toast() {},
       relTime(iso) { return iso ? '刚刚' : ''; },
@@ -407,6 +416,10 @@ test('course_detail filters chapter tree, slices rank podium and redirects quick
 
   const env = makePageContext('/courses/5');
   env.ctx.history = {replaceState() {}, pushState() {}};
+  const resourceGrid = makeNode(1, {tagName: 'div', classes: ['mt-4', 'grid', 'gap-3.5', 'sm:grid-cols-2']});
+  const flipCard = makeNode(1, {tagName: 'a'});
+  resourceGrid.querySelectorAll = (sel) => (sel === '[data-flip-card]' ? [flipCard] : []);
+  env.elements['course-resource-grid'] = resourceGrid;
   env.elements['chapter-tree'] = {
     querySelectorAll(sel) {
       return sel === 'li[data-chapter-id]' ? [chapterLi1, chapterLi2] : [];
@@ -441,6 +454,14 @@ test('course_detail filters chapter tree, slices rank podium and redirects quick
 
   page.setViewMode('list');
   assert.equal(page.viewMode, 'list');
+  assert.equal(resourceGrid.classList.contains('grid-cols-1'), true);
+  assert.equal(resourceGrid.classList.contains('sm:grid-cols-2'), false);
+  assert.ok(env.motionCalls.some(([fn]) => fn === 'flipLayout'));
+
+  page.setViewMode('grid');
+  assert.equal(page.viewMode, 'grid');
+  assert.equal(resourceGrid.classList.contains('grid-cols-1'), false);
+  assert.equal(resourceGrid.classList.contains('sm:grid-cols-2'), true);
 
   await page.loadRank();
   assert.equal(page.rankPodium.length, 3);
@@ -550,13 +571,17 @@ test('Phase 5 templates and scripts maintain dual-theme semantic tokens and CSP 
 
 test('Phase 6 adminOverview aggregates governance KPIs and adminDashboard switches light/dark ECharts themes', async () => {
   const registeredThemes = [];
+  const registeredConfigs = {};
   const initThemes = [];
   let disposed = 0;
   let lastOption = null;
 
   const env = makePageContext('/admin', {
     echarts: {
-      registerTheme(name) { registeredThemes.push(name); },
+      registerTheme(name, cfg) {
+        registeredThemes.push(name);
+        registeredConfigs[name] = cfg;
+      },
       graphic: {
         LinearGradient: class {
           constructor(x0, y0, x1, y1, stops) { this.stops = stops; }
@@ -611,6 +636,8 @@ test('Phase 6 adminOverview aggregates governance KPIs and adminDashboard switch
   dash.onTab('dashboard');
   await new Promise((r) => setTimeout(r, 15));
   assert.deepEqual(registeredThemes.sort(), ['knowisle-dark', 'knowisle-light']);
+  assert.match(registeredConfigs['knowisle-light'].tooltip.extraCssText, /backdrop-filter/);
+  assert.match(registeredConfigs['knowisle-dark'].tooltip.extraCssText, /backdrop-filter/);
   assert.equal(initThemes[0], 'knowisle-light');
   assert.equal(lastOption.series.length, 3);
   assert.ok(lastOption.series[0].areaStyle);
@@ -650,4 +677,28 @@ test('Phase 6 templates and scripts maintain dual-theme semantic tokens and CSP 
     assert.equal(js.includes('bg-white'), false, file + ' contains bg-white');
     assert.equal(js.includes('{{'), false, file + ' contains Jinja brace');
   }
+});
+
+test('Phase 6 post_detail commentBox accept triggers celebrate cleanly', async () => {
+  const env = makePageContext('/posts/7');
+  env.elements['post-page-data'] = {
+    textContent: JSON.stringify({post_id: 7, board: 'qa', is_author: true, user: {nickname: '同学'}}),
+  };
+  env.ctx.CustomEvent = class {
+    constructor(type, opts) {
+      this.type = type;
+      this.detail = opts && opts.detail;
+    }
+  };
+  env.ctx.ZY.api.post = async () => ({score_granted: 10});
+  runScript('post_detail.js', env.ctx);
+
+  const badge = {hidden: true};
+  const rootNode = makeNode(1, {tagName: 'div'});
+  rootNode.querySelector = () => badge;
+  const box = env.ctx.commentBox(12, 0, 0, true, true, true);
+  box.$root = rootNode;
+  await box.accept();
+  assert.equal(badge.hidden, false);
+  assert.ok(env.motionCalls.some(([fn]) => fn === 'celebrate'));
 });

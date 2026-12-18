@@ -351,7 +351,18 @@
         var barEnd = isDark ? '#34d399' : '#10b981';
 
         growthChartInstance.setOption({
-          tooltip: {trigger: 'axis', axisPointer: {type: 'shadow'}},
+          tooltip: {
+            trigger: 'axis',
+            axisPointer: {
+              type: 'shadow',
+              shadowStyle: {color: isDark ? 'rgba(52, 211, 153, 0.08)' : 'rgba(5, 122, 85, 0.06)'},
+            },
+            backgroundColor: isDark ? 'rgba(13, 30, 38, 0.88)' : 'rgba(255, 255, 255, 0.90)',
+            borderColor: isDark ? 'rgba(148, 194, 182, 0.24)' : 'rgba(15, 36, 48, 0.10)',
+            borderWidth: 1,
+            textStyle: {color: isDark ? '#f1f5f9' : '#0f2430', fontSize: 12},
+            extraCssText: 'backdrop-filter: blur(12px); border-radius: 12px; box-shadow: 0 10px 28px -8px rgba(15, 36, 48, 0.18);',
+          },
           grid: {left: 112, right: 24, top: 14, bottom: 20},
           xAxis: {
             type: 'value',

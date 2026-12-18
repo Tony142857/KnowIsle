@@ -103,10 +103,11 @@ async def index(
     user: Annotated[User | None, Depends(get_current_user_optional)],
     db: Annotated[AsyncSession, Depends(get_db)],
 ):
-    """首页（§13）：Hero + 板块导览 + 平台数据概览（SSR 注入）+ 动态流骨架
+    """首页（§13）：Hero + 精选课程（SSR 透传）+ 平台数据概览 + 动态流骨架
     （登录/匿名两态均由客户端 fetch /api/feed 渲染）。
-    平台统计查询失败（如 DB 不可用）时降级为不展示统计行，页面其余照常渲染。"""
+    平台统计或精选课程查询失败（如 DB 不可用）时优雅降级，页面其余照常渲染。"""
     stats = None
+    featured_courses: list[dict] = []
     try:
         stats = {
             "courses": (
@@ -134,8 +135,49 @@ async def index(
     except Exception:
         # DB 不可用（如 CI 冒烟环境）：降级为不展示统计行（与板块列表降级惯例一致）
         logger.warning("首页平台统计查询失败，降级为不展示统计", exc_info=True)
+    if stats is not None:
+        try:
+            chapter_counts = (
+                select(Chapter.course_id, func.count().label("chapter_count"))
+                .group_by(Chapter.course_id)
+                .subquery()
+            )
+            resource_counts = (
+                select(Resource.course_id, func.count().label("resource_count"))
+                .where(Resource.review_status == "approved")
+                .group_by(Resource.course_id)
+                .subquery()
+            )
+            res_cnt = func.coalesce(resource_counts.c.resource_count, 0)
+            ch_cnt = func.coalesce(chapter_counts.c.chapter_count, 0)
+            rows = (
+                await db.execute(
+                    select(Course, Major.name, ch_cnt, res_cnt)
+                    .outerjoin(Major, Major.id == Course.major_id)
+                    .outerjoin(chapter_counts, chapter_counts.c.course_id == Course.id)
+                    .outerjoin(resource_counts, resource_counts.c.course_id == Course.id)
+                    .where(Course.scope == "public", Course.status == "active")
+                    .order_by(res_cnt.desc(), Course.id.asc())
+                    .limit(3)
+                )
+            ).all()
+            featured_courses = [
+                {
+                    "id": course.id,
+                    "name": course.name,
+                    "description": course.description or "",
+                    "major_name": major_name or "",
+                    "chapter_count": int(chapter_count or 0),
+                    "resource_count": int(resource_count or 0),
+                }
+                for course, major_name, chapter_count, resource_count in rows
+            ]
+        except Exception:
+            logger.warning("首页精选课程查询失败，降级为空列表", exc_info=True)
     return templates.TemplateResponse(
-        request, "index.html", _ctx(user, active="", stats=stats)
+        request,
+        "index.html",
+        _ctx(user, active="", stats=stats, featured_courses=featured_courses),
     )
 
 

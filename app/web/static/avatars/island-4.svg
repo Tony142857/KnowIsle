@@ -1,9 +1,21 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" role="img" aria-label="星图知识环">
-  <rect width="96" height="96" rx="28" fill="#064e3b"/>
-  <circle cx="48" cy="48" r="26" fill="none" stroke="#6ee7b7" stroke-opacity="0.45" stroke-width="2" stroke-dasharray="5 4"/>
-  <path d="M28 58L48 28L68 54Z" fill="none" stroke="#a7f3d0" stroke-width="2.5" stroke-linejoin="round"/>
-  <circle cx="48" cy="28" r="7" fill="#f5b74f"/>
-  <circle cx="28" cy="58" r="6" fill="#34d399"/>
-  <circle cx="68" cy="54" r="6" fill="#d1fae5"/>
-  <circle cx="48" cy="48" r="3" fill="#ecfdf5"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" role="img" aria-label="冰川海雾屿">
+  <defs>
+    <linearGradient id="i4-bg" x1="8" y1="6" x2="88" y2="90" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#f0f9ff"/>
+      <stop offset="100%" stop-color="#bae6fd"/>
+    </linearGradient>
+    <linearGradient id="i4-a" x1="22" y1="30" x2="64" y2="70" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.88"/>
+      <stop offset="100%" stop-color="#0369a1" stop-opacity="0.92"/>
+    </linearGradient>
+    <linearGradient id="i4-b" x1="36" y1="42" x2="78" y2="74" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.94"/>
+      <stop offset="100%" stop-color="#e0f2fe" stop-opacity="0.78"/>
+    </linearGradient>
+  </defs>
+  <rect width="96" height="96" rx="28" fill="url(#i4-bg)"/>
+  <circle cx="68" cy="24" r="9" fill="#ffffff" fill-opacity="0.75"/>
+  <path d="M18 65C22 44 37 33 56 33C61 33 64 37 62 43C58 57 45 68 26 68C20.5 68 17.5 66.8 18 65Z" fill="url(#i4-a)"/>
+  <path d="M34 69C38 53 51 44 70 44C75 44 78 48 76 54C72 65 59 73 41 73C35.8 73 33.4 71.4 34 69Z" fill="url(#i4-b)" stroke="#ffffff" stroke-width="1.5"/>
+  <path d="M18 78C31 75 46 75 60 78C68 80 74 79.5 80 77.5" fill="none" stroke="#0284c7" stroke-opacity="0.4" stroke-width="3" stroke-linecap="round"/>
 </svg>

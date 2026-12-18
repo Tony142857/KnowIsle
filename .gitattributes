@@ -4,6 +4,8 @@ app/web/static/vendor/**/*.min.css -text
 app/web/static/vendor/**/*.woff2 binary
 app/web/static/fonts/*.woff2 binary
 app/web/static/dist/*.css -text
+app/web/static/dist/*.js -text
+app/web/static/vendor/**/*.js -text
 client/assets/*.ico binary
 client/assets/*.png binary
 

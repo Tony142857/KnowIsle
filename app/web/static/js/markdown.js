@@ -149,6 +149,7 @@ window.ZY = window.ZY || {};
       }
       var code = pre.querySelector('code');
       if (!code || !pre.parentNode) return;
+      if (pre.setAttribute) pre.setAttribute('data-lenis-prevent', '');
       var wrap = document.createElement('div');
       wrap.className = 'code-block-wrap';
       var header = document.createElement('div');

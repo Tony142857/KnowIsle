@@ -18,13 +18,13 @@
 <div id="course-grid" class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
   {% for c in courses %}
   <a href="/courses/{{ c.id }}" data-slot="link" data-reveal
-     class="bento-card group flex flex-col justify-between p-6">
+     class="glass-card glass-card-hover group flex flex-col justify-between p-5 sm:p-6">
     <div>
       <div class="flex items-center gap-3.5">
         <span data-slot="initial"
               class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-brand-border bg-brand-soft text-base font-bold text-brand transition-transform group-hover:scale-105">{{ c.name[0] }}</span>
         <div class="min-w-0 flex-1">
-          <h2 data-slot="name" class="truncate text-card-title text-primary transition-colors group-hover:text-brand">{{ c.name }}</h2>
+          <h2 data-slot="name" class="truncate font-display text-card-title text-primary transition-colors group-hover:text-brand">{{ c.name }}</h2>
           <p class="text-[11px] font-medium text-muted">公共课程岛屿</p>
         </div>
       </div>
@@ -41,8 +41,8 @@
   {% endfor %}
 </div>
 
-<div id="course-empty" class="empty-state bg-surface-raised py-16 {% if courses %}hidden{% endif %}">
-  {{ illo('shelf', 'mx-auto w-28 h-28') }}
+<div id="course-empty" class="empty-state glass-card py-14 {% if courses %}hidden{% endif %}">
+  {{ illo('shelf', 'mx-auto w-16 h-16 sm:w-20 sm:h-20') }}
   <p class="mt-4 text-base font-semibold text-primary">该专业暂无课程空间</p>
   {% if user %}
   <p class="mt-1.5 text-sm text-muted">在下方{{ '创建' if user.role == 'admin' else '申请开通' }}第一个课程空间，让这座岛屿开始生长。</p>
@@ -54,7 +54,7 @@
 
 {# 课程空间开通：管理员直接创建（active）；学生提交申请（pending，§4.1） #}
 {% if user %}
-<section class="card-tinted mt-8 p-6" x-data="courseApply({{ major.id }}, {{ 'true' if user.role == 'admin' else 'false' }})">
+<section class="glass-card mt-8 p-5 sm:p-6" x-data="courseApply({{ major.id }}, {{ 'true' if user.role == 'admin' else 'false' }})">
   <span class="badge {{ 'badge-accent' if user.role == 'admin' else 'badge-brand' }}">{{ '管理员直建' if user.role == 'admin' else '课程共建' }}</span>
   <h2 class="mt-2.5 flex items-center gap-2 text-base font-bold text-primary">
     {{ icon('plus', 'h-4 w-4 text-brand') }}
@@ -71,7 +71,7 @@
     <label for="course-apply-desc" class="sr-only">课程简介（选填）</label>
     <input id="course-apply-desc" type="text" x-model="description" placeholder="简介（选填，例如学分/教材版本）"
            class="input-base flex-1">
-    <button type="button" @click="submit()" :disabled="loading" :class="{'btn-loading': loading}" class="btn btn-primary">
+    <button type="button" @click="submit()" :disabled="loading" :class="{'btn-loading': loading}" class="btn btn-primary" data-magnetic>
       <span x-text="loading ? '提交中…' : '{{ '创建' if user.role == 'admin' else '提交申请' }}'"></span>
     </button>
   </div>
@@ -91,12 +91,12 @@
 {% endif %}
 
 <template id="course-card-tpl">
-  <a data-slot="link" href="#" class="bento-card group flex flex-col justify-between p-6">
+  <a data-slot="link" href="#" class="glass-card glass-card-hover group flex flex-col justify-between p-5 sm:p-6">
     <div>
       <div class="flex items-center gap-3.5">
         <span data-slot="initial" class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-brand-border bg-brand-soft text-base font-bold text-brand transition-transform group-hover:scale-105"></span>
         <div class="min-w-0 flex-1">
-          <h2 data-slot="name" class="truncate text-card-title text-primary transition-colors group-hover:text-brand"></h2>
+          <h2 data-slot="name" class="truncate font-display text-card-title text-primary transition-colors group-hover:text-brand"></h2>
           <p class="text-[11px] font-medium text-muted">公共课程岛屿</p>
         </div>
       </div>

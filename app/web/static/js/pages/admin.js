@@ -401,7 +401,13 @@
         axisLabel: {color: '#526a75'},
         splitLine: {lineStyle: {color: '#ebf1ee', type: 'dashed'}},
       },
-      tooltip: {backgroundColor: '#ffffff', borderColor: '#d6e2dc', textStyle: {color: '#0f212b'}},
+      tooltip: {
+        backgroundColor: 'rgba(255, 255, 255, 0.90)',
+        borderColor: 'rgba(15, 36, 48, 0.12)',
+        borderWidth: 1,
+        textStyle: {color: '#0f2430', fontSize: 12},
+        extraCssText: 'backdrop-filter: blur(12px); border-radius: 12px; box-shadow: 0 12px 28px -8px rgba(15, 36, 48, 0.18);',
+      },
     });
     echarts.registerTheme('knowisle-dark', {
       color: ['#34d399', '#38bdf8', '#f5b74f'],
@@ -418,7 +424,13 @@
         axisLabel: {color: '#84a2b0'},
         splitLine: {lineStyle: {color: 'rgba(148,194,182,0.1)', type: 'dashed'}},
       },
-      tooltip: {backgroundColor: '#142736', borderColor: 'rgba(148,194,182,0.28)', textStyle: {color: '#eaf4f0'}},
+      tooltip: {
+        backgroundColor: 'rgba(13, 30, 38, 0.88)',
+        borderColor: 'rgba(148, 194, 182, 0.24)',
+        borderWidth: 1,
+        textStyle: {color: '#f1f5f9', fontSize: 12},
+        extraCssText: 'backdrop-filter: blur(12px); border-radius: 12px; box-shadow: 0 12px 28px -8px rgba(2, 12, 16, 0.45);',
+      },
     });
   }
 
@@ -485,9 +497,18 @@
           color: themeName === 'knowisle-dark'
             ? ['#34d399', '#38bdf8', '#f5b74f']
             : ['#057a55', '#10b981', '#c27803'],
-          tooltip: {trigger: 'axis'},
-          legend: {data: ['问答', '发帖', '上传']},
-          grid: {left: 48, right: 16, top: 36, bottom: 26},
+          tooltip: {
+            trigger: 'axis',
+            axisPointer: {
+              type: 'line',
+              lineStyle: {
+                color: themeName === 'knowisle-dark' ? 'rgba(52, 211, 153, 0.35)' : 'rgba(5, 122, 85, 0.28)',
+                type: 'dashed',
+              },
+            },
+          },
+          legend: {data: ['问答', '发帖', '上传'], right: 0, top: 0},
+          grid: {left: 44, right: 18, top: 42, bottom: 26},
           xAxis: {type: 'category', boundaryGap: false, data: t.days || []},
           yAxis: {type: 'value', minInterval: 1},
           series: [

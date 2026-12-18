@@ -6,9 +6,11 @@ AI 预填的状态推导（done 而非 pending/failed）、赏金/采纳/精华�
 """
 
 from collections import Counter
+from datetime import UTC, datetime, timedelta
 
 import pytest
 
+from app.api.feed import HOT_WINDOW_DAYS
 from app.community.bounty import SCORE_BOUNTY_ESCROW, validate_bounty_board, validate_bounty_score
 from app.community.comments import SCORE_ANSWER_ACCEPTED
 from app.community.experience import (
@@ -26,9 +28,12 @@ from scripts.seed_demo import (
     AI_ANSWER_DISCLAIMER,
     DEMO_COMMENTS,
     DEMO_COURSES,
+    DEMO_MATERIALS,
     DEMO_POSTS,
+    DEMO_QA_LOGS,
     DEMO_USERS,
     plan_score_effects,
+    seed_timestamp,
 )
 
 _QA_MIN = 3
@@ -221,6 +226,43 @@ def test_score_effects_net_per_user():
     # 悬赏帖作者净额非负（真实口径下发帖托管要求余额充足）
     bounty_author = _by_board("bounty")[0]["author"]
     assert totals[bounty_author] >= 0
+
+
+def test_seed_timestamp_window_and_utc_boundaries():
+    fixed_nows = [
+        datetime(2026, 12, 15, 6, 0, 0, tzinfo=UTC),
+        datetime(2026, 12, 15, 0, 0, 30, tzinfo=UTC),
+        datetime(2026, 12, 15, 23, 59, 59, tzinfo=UTC),
+    ]
+    for now in fixed_nows:
+        today_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
+        ts0 = seed_timestamp(0, minutes_ago=90, now=now)
+        assert today_start <= ts0 <= now
+        assert ts0.date() == now.date()
+        for days_ago in range(1, 6):
+            ts = seed_timestamp(days_ago, hour=12, now=now)
+            assert ts.date() == (today_start - timedelta(days=days_ago)).date()
+            assert now - ts < timedelta(days=HOT_WINDOW_DAYS)
+
+    with pytest.raises(ValueError):
+        seed_timestamp(-1)
+    with pytest.raises(ValueError):
+        seed_timestamp(7)
+
+
+def test_demo_records_spread_across_recent_seven_days():
+    post_days = {spec["days_ago"] for spec in DEMO_POSTS}
+    material_days = {spec["days_ago"] for spec in DEMO_MATERIALS}
+    qa_days = {spec["days_ago"] for spec in DEMO_QA_LOGS}
+
+    assert all(0 <= d <= 5 for d in post_days | material_days | qa_days)
+    assert len(post_days) >= 5 and 0 in post_days
+    assert len(material_days) == 3 and 0 in material_days
+    assert len(qa_days) == 2 and 0 in qa_days
+
+    mat_days_by_course = {spec["course"]: spec["days_ago"] for spec in DEMO_MATERIALS}
+    for qa in DEMO_QA_LOGS:
+        assert qa["days_ago"] <= mat_days_by_course[qa["course"]]
 
 
 if __name__ == "__main__":

@@ -64,6 +64,16 @@ module.exports = {
         info: 'var(--info)',
       },
       fontFamily: {
+        display: [
+          '"Outfit"',
+          '"Plus Jakarta Sans"',
+          '-apple-system',
+          'BlinkMacSystemFont',
+          '"PingFang SC"',
+          '"HarmonyOS Sans SC"',
+          '"Microsoft YaHei UI"',
+          'sans-serif',
+        ],
         sans: [
           '"Plus Jakarta Sans"',
           '-apple-system',
@@ -85,10 +95,10 @@ module.exports = {
         ],
       },
       fontSize: {
-        'display-hero': ['clamp(2.25rem, 4vw, 3.5rem)', { lineHeight: '1.1', letterSpacing: '-0.03em', fontWeight: '800' }],
+        'display-hero': ['clamp(2rem, 3.6vw, 3.125rem)', { lineHeight: '1.12', letterSpacing: '-0.03em', fontWeight: '800' }],
         display: ['2.75rem', { lineHeight: '1.12', letterSpacing: '-0.025em', fontWeight: '800' }],
         'display-sm': ['2.125rem', { lineHeight: '1.18', letterSpacing: '-0.02em', fontWeight: '750' }],
-        title: ['1.875rem', { lineHeight: '1.22', letterSpacing: '-0.02em', fontWeight: '750' }],
+        title: ['clamp(1.5rem, 2.5vw, 1.875rem)', { lineHeight: '1.22', letterSpacing: '-0.02em', fontWeight: '750' }],
         'section-title': ['1.25rem', { lineHeight: '1.35', letterSpacing: '-0.012em', fontWeight: '700' }],
         'card-title': ['1.0625rem', { lineHeight: '1.4', fontWeight: '650' }],
         body: ['0.9375rem', { lineHeight: '1.75' }],

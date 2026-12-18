@@ -21,8 +21,8 @@
     {% endcall %}
   </div>
 
-  {# 课程与多章节范围筛选卡 #}
-  <section class="card no-print p-5" :aria-busy="coursesLoading || chaptersLoading">
+  {# 课程与多章节范围筛选玻璃卡 #}
+  <section class="glass-card no-print p-5" :aria-busy="coursesLoading || chaptersLoading">
     <div class="flex flex-wrap items-center gap-3">
       <label for="review-course" class="text-sm font-semibold text-primary">选择课程</label>
       <select id="review-course" x-model="courseKey" @change="onCourseChange()" :disabled="coursesLoading"
@@ -47,7 +47,8 @@
               class="text-xs font-semibold text-brand underline">重试课程加载</button>
     </div>
 
-    <div x-show="courseKey" x-cloak class="mt-4 border-t border-default pt-4">
+    <div x-show="courseKey" x-cloak class="mt-4">
+      <div class="glass-divider mb-4"></div>
       <div class="flex flex-wrap items-center gap-2.5">
         <p class="text-xs font-semibold text-secondary">章节范围（不选默认全课程，至多 50 个）</p>
         <button type="button" @click="selectAll()" :disabled="chaptersLoading || !chapters.length"
@@ -86,15 +87,15 @@
     </div>
   </section>
 
-  {# 复习大纲卡片（支持 KaTeX、代码块一键复制、洁净打印） #}
-  <section class="card mt-5 p-5" :aria-busy="outlineState === 'loading'" aria-labelledby="outline-title">
+  {# 复习大纲玻璃卡（支持 KaTeX、代码块复制、洁净打印） #}
+  <section class="glass-card mt-5 p-5" :aria-busy="outlineState === 'loading'" aria-labelledby="outline-title">
     <div class="no-print flex flex-wrap items-center gap-3">
       <div class="flex items-center gap-2.5">
-        <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-soft text-brand">
+        <span class="flex h-9 w-9 items-center justify-center rounded-xl border border-brand-border bg-brand-soft text-brand">
           {{ icon('book-open', 'h-5 w-5') }}
         </span>
         <div>
-          <h2 id="outline-title" class="text-base font-bold text-primary">复习大纲</h2>
+          <h2 id="outline-title" class="font-display text-base font-bold text-primary">复习大纲</h2>
           <p class="text-xs text-muted">覆盖核心考点、易混概念辨析与典型题型推导</p>
         </div>
       </div>
@@ -143,14 +144,14 @@
   </section>
 
   {# 考点习题与互动自测评分引擎 #}
-  <section class="card no-print mt-5 p-5" :aria-busy="quizState === 'loading'" aria-labelledby="quiz-title">
+  <section class="glass-card no-print mt-5 p-5" :aria-busy="quizState === 'loading'" aria-labelledby="quiz-title">
     <div class="flex flex-wrap items-center gap-3">
       <div class="flex items-center gap-2.5">
-        <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-accent-soft text-accent-strong">
+        <span class="flex h-9 w-9 items-center justify-center rounded-xl border border-accent-border bg-accent-soft text-accent-strong">
           {{ icon('award', 'h-5 w-5') }}
         </span>
         <div>
-          <h2 id="quiz-title" class="text-base font-bold text-primary">考点习题 · 互动自测</h2>
+          <h2 id="quiz-title" class="font-display text-base font-bold text-primary">考点习题 · 互动自测</h2>
           <p class="text-xs text-muted">单选即时判分 + 正确率进度条 + 依据资料块一键回溯</p>
         </div>
       </div>
@@ -187,7 +188,7 @@
         <span class="ai-pulse-beacon"></span>
         <span class="text-xs font-semibold">AI 正在围绕本章节命题，请稍候…</span>
       </div>
-      <div class="card p-4">
+      <div class="rounded-2xl border border-default bg-surface-inset p-4">
         <div class="skeleton h-4 w-2/3"></div>
         <div class="skeleton mt-3 h-3 w-full"></div>
         <div class="skeleton mt-2 h-3 w-5/6"></div>
@@ -216,7 +217,7 @@
       </div>
 
       <template x-for="(q, i) in questions" :key="i">
-        <article class="card animate-fade-up p-5">
+        <article class="animate-fade-up rounded-2xl border border-default bg-surface-inset p-5">
           <div class="flex flex-wrap items-start gap-2.5">
             <span class="badge badge-brand shrink-0"
                   x-text="q.type === 'single_choice' ? '单选' : (q.type === 'calculation' ? '计算' : '简答')"></span>
@@ -257,7 +258,7 @@
           </div>
 
           <div x-show="expanded[i]" x-cloak x-transition
-               class="mt-3 rounded-2xl border border-default bg-surface-inset px-4 py-3 text-sm leading-6 text-primary">
+               class="mt-3 rounded-2xl border border-default bg-surface-raised px-4 py-3 text-sm leading-6 text-primary">
             <p><span class="font-semibold text-brand">参考答案：</span><span x-text="q.answer || '（未给出）'"></span></p>
             <p x-show="q.explanation" class="mt-1.5 text-secondary">
               <span class="font-semibold text-primary">解析说明：</span>

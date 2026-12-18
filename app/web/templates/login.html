@@ -8,79 +8,66 @@
 {% endblock %}
 {% block content %}
 <div id="login-stage" class="mx-auto max-w-5xl py-4 md:py-10" x-data="loginForm()">
-  <div class="grid overflow-hidden rounded-3xl border border-default bg-surface-raised shadow-lift md:grid-cols-12">
+  <div class="glass-card grid overflow-hidden rounded-3xl shadow-lift md:grid-cols-12">
 
-    {# ===== 桌面端左 5 栏：知识群岛拓扑 + 三大亮点玻璃卡 ===== #}
-    <div class="login-visual-panel hidden flex-col justify-between p-8 lg:p-10 md:col-span-5 md:flex">
+    {# ===== 桌面端左 5 栏：同源极光玻璃叙事屏（零贴黑补丁与粗糙折线图） ===== #}
+    <div class="login-aurora-aside hidden flex-col justify-between p-8 lg:p-10 md:col-span-5 md:flex">
       <div class="relative z-10">
         <div class="flex items-center gap-3">
-          {{ brand_mark('h-10 w-10 shrink-0 shadow-card rounded-2xl') }}
+          {{ brand_mark('h-11 w-11 shrink-0') }}
           <div>
-            <p class="text-sm font-bold tracking-tight text-white">知屿 KnowIsle</p>
-            <p class="text-[11px] font-semibold uppercase tracking-[0.18em] text-brand-300">KNOWLEDGE ISLANDS</p>
+            <p class="font-display text-base font-bold tracking-tight text-primary">知屿 KnowIsle</p>
+            <p class="text-[11px] font-semibold uppercase tracking-[0.18em] text-brand">KNOWLEDGE ISLANDS</p>
           </div>
         </div>
 
-        <h2 data-hero-stagger class="mt-6 text-2xl font-extrabold leading-snug text-white">
+        <h2 data-hero-stagger class="font-display mt-7 text-2xl font-extrabold leading-snug text-primary">
           每门课程是一座知识岛屿
         </h2>
-        <p data-hero-stagger class="mt-2.5 text-sm leading-relaxed text-brand-100/85">
-          学生社区驱动 · 结构化 RAG-AI 学习引擎，让讲义、推导与经验沉淀为可检索的群岛网络。
+        <p data-hero-stagger class="mt-2.5 text-sm leading-relaxed text-secondary">
+          学生社区驱动的结构化 RAG-AI 学习引擎，让课件讲义、推导笔记与前辈经验自然连通。
         </p>
 
-        {# 群岛信号拓扑 SVG（零固定 id 与内联属性） #}
-        <div class="mt-5 overflow-hidden rounded-2xl border border-brand-400/25 bg-brand-950/50 p-2">
-          <svg viewBox="0 0 320 112" class="h-auto w-full" fill="none" aria-hidden="true">
-            <path data-hero-arc d="M46 78 C98 28, 134 26, 166 56" stroke="#34d399" stroke-width="2" stroke-linecap="round"/>
-            <path data-hero-arc d="M166 56 C206 34, 240 34, 276 62" stroke="#f5b74f" stroke-opacity="0.88" stroke-width="2" stroke-linecap="round"/>
-            <path d="M24 82 L46 66 L74 74 L62 94 L32 92 Z" fill="#065f46" stroke="#34d399" stroke-width="1.3"/>
-            <path d="M138 56 L166 34 L196 50 L184 78 L148 76 Z" fill="#047857" stroke="#6ee7b7" stroke-width="1.6"/>
-            <path d="M250 62 L276 48 L302 58 L292 80 L258 78 Z" fill="#064e3b" stroke="#f5b74f" stroke-opacity="0.75" stroke-width="1.3"/>
-            <circle data-hero-pulse cx="166" cy="56" r="5" fill="#f5b74f"/>
-            <circle data-hero-pulse cx="276" cy="62" r="3.5" fill="#6ee7b7"/>
-          </svg>
-        </div>
-
-        <ul class="mt-6 space-y-2.5 text-xs">
+        <ul class="mt-7 space-y-3 text-xs">
           {% for name, title, description in [
-            ('list', '结构化解析', '上传资料自动切分章节大纲，沉淀为可检索知识切片。'),
-            ('link', '行内引用溯源', 'AI 回答标注 [1][2] 出处，一键定位资料原文位置。'),
-            ('award', '社区协同共创', '投稿与精华问答积累成长值，共享高评分课程资源。'),
+            ('list', '结构化章节解析', '上传资料自动切分章节大纲，沉淀为可检索知识切片。'),
+            ('link', '行内引用原文溯源', 'AI 回答标注 [1][2] 出处，点击直达对应讲义原文位置。'),
+            ('award', '社区协同共创', '投稿与优质解答积累成长值，共享高评分课程岛屿。'),
           ] %}
-          <li data-hero-stagger class="login-feature-card flex items-start gap-3">
-            <span class="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-brand-400/20 text-brand-200">
+          <li data-hero-stagger class="login-glass-feature flex items-start gap-3">
+            <span class="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-brand-border bg-brand-soft text-brand">
               {{ icon(name, 'h-4 w-4') }}
             </span>
             <div>
-              <p class="font-semibold text-white">{{ title }}</p>
-              <p class="mt-0.5 leading-relaxed text-brand-100/80">{{ description }}</p>
+              <p class="font-semibold text-primary">{{ title }}</p>
+              <p class="mt-0.5 leading-relaxed text-muted">{{ description }}</p>
             </div>
           </li>
           {% endfor %}
         </ul>
       </div>
 
-      <p class="relative z-10 mt-6 text-[11px] text-brand-200/75">
+      <p class="relative z-10 mt-8 text-[11px] text-muted">
         仅限校内学号与校园邮箱验证通行 · 安全会话自动托管
       </p>
     </div>
 
     {# ===== 移动端紧凑品牌头条（<md 时左栏隐藏的语义替代） ===== #}
-    <div class="card-tinted rounded-none border-0 border-b border-default px-5 py-4 md:hidden">
+    <div class="border-b border-default bg-brand-soft px-5 py-4 md:hidden">
       <div class="flex items-center gap-3">
         {{ brand_mark('h-9 w-9 shrink-0') }}
         <div>
-          <p class="text-xs font-bold tracking-wider text-brand">知屿 KnowIsle</p>
+          <p class="font-display text-xs font-bold tracking-wider text-brand">知屿 KnowIsle</p>
           <p class="mt-0.5 text-sm font-semibold text-primary">每门课程是一座知识岛屿</p>
         </div>
       </div>
     </div>
 
-    {# ===== 右 7 栏：双主题三步登录表单卡 ===== #}
+    {# ===== 右 7 栏：双主题三步登录玻璃表单区 ===== #}
     <div class="p-6 sm:p-8 lg:p-10 md:col-span-7">
       <div class="text-center md:text-left">
         <span class="badge badge-brand">校园统一认证通道</span>
-        <h1 class="mt-2.5 text-title text-primary">登录知屿</h1>
+        <h1 class="font-display mt-3 text-title text-primary">登录知屿</h1>
         {% if college_name %}
         <p class="mt-1 text-xs font-medium text-secondary">{{ college_name }}</p>
         {% endif %}
@@ -182,7 +169,7 @@
           </div>
         </fieldset>
 
-        <button type="submit" :disabled="loading || (step === 1 && cooldown > 0)" :aria-busy="loading"
+        <button type="submit" data-magnetic :disabled="loading || (step === 1 && cooldown > 0)" :aria-busy="loading"
                 :class="{'btn-loading': loading}" class="btn btn-primary mt-6 w-full">
           <span x-text="loading ? (step === 1 ? '发送中…' : '验证中…') : (step === 1 ? (cooldown > 0 ? '重新发送（' + cooldown + 's）' : '发送验证码') : (step === 3 ? '建档并登录' : '登录'))">发送验证码</span>
         </button>

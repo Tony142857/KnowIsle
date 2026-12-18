@@ -12,10 +12,10 @@
    克隆同一 DOM 结构渲染，两条路径视觉与功能对齐：徽章 / 作者届别 / AI 摘要折叠卡）。
    精华帖以 .card-accent-left 暖沙边条标识；delay 为列表 stagger 入场延迟类（.d-80 等） #}
 {% macro post_card(p, board, delay='') %}
-<article class="bento-card p-5 animate-fade-up {{ delay }}
+<article class="glass-card glass-card-hover p-5 sm:p-6 animate-fade-up {{ delay }}
                 {{ 'card-accent-left' if p.status == 'featured' }}">
   <div class="flex flex-wrap items-center gap-2">
-    <a href="/posts/{{ p.id }}" class="text-base font-semibold text-primary transition-colors hover:text-brand-text">
+    <a href="/posts/{{ p.id }}" class="font-display text-base font-semibold text-primary transition-colors hover:text-brand-text">
       {{ p.title }}
     </a>
     {% if p.status == 'featured' %}
@@ -38,13 +38,13 @@
   {% if board == 'experience' and p.ai_summary %}
   <details class="mt-3 rounded-xl border border-accent-border bg-accent-soft px-3.5 py-2 text-xs text-secondary">
     <summary class="cursor-pointer select-none font-medium text-accent-text transition-opacity hover:opacity-80">
-      <span class="badge badge-accent mr-1.5 !px-1.5 !py-0 !text-[10px]">AI</span>AI 要点摘要（展开阅读）
+      {{ icon('sparkles', 'mr-1 inline h-3.5 w-3.5 text-accent-text') }}AI 要点摘要（展开阅读）
     </summary>
     <div class="md-body mt-2 leading-6 text-secondary" x-data
          x-init='ZY.md.renderInto($el, {{ p.ai_summary|tojson }})'></div>
   </details>
   {% endif %}
-  <div class="mt-3.5 flex flex-wrap items-center gap-x-3.5 gap-y-1.5 border-t border-default/60 pt-3 text-xs text-muted">
+  <div class="mt-3.5 flex flex-wrap items-center gap-x-3.5 gap-y-1.5 border-t border-default pt-3 text-xs text-muted">
     <span class="flex items-center gap-1.5 font-medium text-secondary">
       {% if p.author.avatar_url %}
       <img src="{{ p.author.avatar_url }}" alt="" class="w-5 h-5 rounded-full object-cover avatar-ring">
@@ -82,15 +82,15 @@
   {% if ssr_ok and total %}
   <span class="badge badge-slate tabular-nums">共 {{ total }} 篇</span>
   {% endif %}
-  <a href="/posts/new?board={{ board }}" class="btn btn-primary">
+  <a href="/posts/new?board={{ board }}" class="btn btn-primary" data-magnetic>
     {{ icon('plus', 'w-4 h-4') }}<span>发帖</span>
   </a>
 {% endcall %}
 
 <div class="mb-6 flex flex-wrap items-center justify-between gap-3">
-  <nav class="page-tabs" aria-label="社区板块">
-    {% for key, label in [('qa', '知屿问答'), ('discuss', '讨论区'), ('experience', '经验长廊'), ('bounty', '资料求援')] %}
-    <a href="/boards/{{ key }}" class="page-tab" aria-current="{{ 'page' if board == key else 'false' }}">{{ label }}</a>
+  <nav class="page-tabs glass-tabs" aria-label="社区板块">
+    {% for key, label, ic in [('qa', '知屿问答', 'question'), ('discuss', '讨论区', 'message'), ('experience', '经验长廊', 'award'), ('bounty', '资料求援', 'gift')] %}
+    <a href="/boards/{{ key }}" class="page-tab" aria-current="{{ 'page' if board == key else 'false' }}">{{ icon(ic, 'h-3.5 w-3.5') }}<span>{{ label }}</span></a>
     {% endfor %}
   </nav>
   <div class="flex flex-wrap items-center gap-2 text-xs">
@@ -117,7 +117,7 @@
 
 {# 经验长廊：精华区入口 + 标签云 + 届别过滤（§13） #}
 {% if board == 'experience' and ssr_ok and (tag_cloud or grades) %}
-<div class="card card-tinted mb-5 p-4 animate-fade-up">
+<div class="glass-card mb-5 p-4 sm:p-5 animate-fade-up">
   <div class="flex flex-wrap items-center gap-2 text-xs">
     <span class="font-medium text-muted">精华区</span>
     {% if featured %}
@@ -136,7 +136,7 @@
   {% if tag_cloud %}
   {# 标签云：pill 大小按频次分三档（相对本页最大频次） #}
   {% set max_count = (tag_cloud | map(attribute='count') | list | max) or 1 %}
-  <div class="mt-3 flex flex-wrap items-center gap-2 border-t border-default/60 pt-3 text-xs">
+  <div class="mt-3 flex flex-wrap items-center gap-2 border-t border-default pt-3 text-xs">
     <span class="font-medium text-muted">标签云</span>
     {% for t in tag_cloud %}
     {% set tier = 2 if t.count >= max_count * 0.66 else (1 if t.count >= max_count * 0.33 else 0) %}
@@ -168,16 +168,16 @@
 {% set extra_qs = extra_qs + ('&course_id=' ~ course_id) if course_id else extra_qs %}
 {% set lo = [page - 2, 1] | max %}
 {% set hi = [page + 2, pages] | min %}
-<nav class="mt-6 flex flex-wrap items-center justify-center gap-1.5 text-sm" aria-label="分页">
+<nav class="pagination mt-6 flex flex-wrap items-center justify-center gap-1.5 text-sm" aria-label="分页">
   {% if page > 1 %}
   <a href="/boards/{{ board }}?page={{ page - 1 }}{{ extra_qs }}"
-     class="rounded-lg border border-default bg-surface-raised px-3 py-1.5 text-secondary transition-colors hover:border-brand-border hover:text-brand-text">上一页</a>
+     class="btn btn-ghost btn-sm">上一页</a>
   {% else %}
-  <span class="rounded-lg border border-default px-3 py-1.5 text-disabled" aria-disabled="true">上一页</span>
+  <span class="btn btn-ghost btn-sm pointer-events-none opacity-45" aria-disabled="true">上一页</span>
   {% endif %}
   {% if lo > 1 %}
   <a href="/boards/{{ board }}?page=1{{ extra_qs }}"
-     class="rounded-lg border border-default bg-surface-raised px-3 py-1.5 text-secondary transition-colors hover:border-brand-border hover:text-brand-text">1</a>
+     class="btn btn-ghost btn-sm">1</a>
   {% if lo > 2 %}<span class="px-1 text-disabled">…</span>{% endif %}
   {% endif %}
   {% for i in range(lo, hi + 1) %}
@@ -185,26 +185,26 @@
     <span class="btn btn-primary btn-sm pointer-events-none tabular-nums" aria-current="page">{{ i }}</span>
     {% else %}
     <a href="/boards/{{ board }}?page={{ i }}{{ extra_qs }}"
-       class="rounded-lg border border-default bg-surface-raised px-3 py-1.5 text-secondary tabular-nums transition-colors hover:border-brand-border hover:text-brand-text">{{ i }}</a>
+       class="btn btn-ghost btn-sm tabular-nums">{{ i }}</a>
     {% endif %}
   {% endfor %}
   {% if hi < pages %}
   {% if hi < pages - 1 %}<span class="px-1 text-disabled">…</span>{% endif %}
   <a href="/boards/{{ board }}?page={{ pages }}{{ extra_qs }}"
-     class="rounded-lg border border-default bg-surface-raised px-3 py-1.5 text-secondary tabular-nums transition-colors hover:border-brand-border hover:text-brand-text">{{ pages }}</a>
+     class="btn btn-ghost btn-sm tabular-nums">{{ pages }}</a>
   {% endif %}
   {% if page < pages %}
   <a href="/boards/{{ board }}?page={{ page + 1 }}{{ extra_qs }}"
-     class="rounded-lg border border-default bg-surface-raised px-3 py-1.5 text-secondary transition-colors hover:border-brand-border hover:text-brand-text">下一页</a>
+     class="btn btn-ghost btn-sm">下一页</a>
   {% else %}
-  <span class="rounded-lg border border-default px-3 py-1.5 text-disabled" aria-disabled="true">下一页</span>
+  <span class="btn btn-ghost btn-sm pointer-events-none opacity-45" aria-disabled="true">下一页</span>
   {% endif %}
 </nav>
 {% endif %}
 
 {% elif ssr_ok %}
-<div class="empty-state bg-surface-raised py-16 animate-fade-up">
-  {{ illo('island', 'mx-auto w-28 h-28') }}
+<div class="empty-state glass-card py-14 animate-fade-up">
+  {{ illo('island', 'mx-auto w-16 h-16 sm:w-20 sm:h-20') }}
   <p class="mt-4 text-base font-semibold text-primary">还没有帖子</p>
   <p class="mt-1.5 text-sm text-muted">
     {% if tag %}该标签下暂无帖子，<a href="/boards/{{ board }}" class="text-brand-text hover:underline">查看全部</a>。
@@ -219,7 +219,7 @@
 <div x-data='boardList({{ board|tojson }}, {{ page }}, {{ tag|tojson }}, {{ course_id|tojson }})' x-init="load()">
   <div x-show="loading" x-cloak class="space-y-3" aria-hidden="true">
     {% for i in range(3) %}
-    <div class="bento-card p-5">
+    <div class="glass-card p-5">
       <div class="skeleton rounded-md h-4 w-1/2"></div>
       <div class="skeleton mt-2.5 rounded-md h-3 w-full"></div>
       <div class="skeleton mt-1.5 rounded-md h-3 w-2/3"></div>
@@ -235,8 +235,8 @@
     <span x-text="error"></span><button type="button" @click="load()" class="ml-2 font-medium underline">重试</button>
   </div>
   <div id="board-fallback-list" class="space-y-3"></div>
-  <div x-show="loaded && !items.length" x-cloak class="empty-state bg-surface-raised py-16">
-    {{ illo('island', 'mx-auto w-28 h-28') }}
+  <div x-show="loaded && !items.length" x-cloak class="empty-state glass-card py-14">
+    {{ illo('island', 'mx-auto w-16 h-16 sm:w-20 sm:h-20') }}
     <p class="mt-4 text-base font-semibold text-primary">还没有帖子</p>
     <p class="mt-1.5 text-sm text-muted">点击右上角「发帖」，成为第一个分享的人。</p>
     <a href="/posts/new?board={{ board }}" class="btn btn-primary mt-5">去发帖 {{ icon('arrow-right', 'w-4 h-4') }}</a>
@@ -244,9 +244,9 @@
 </div>
 
 <template id="board-post-card">
-  <article class="bento-card p-5 animate-fade-up" data-slot="root">
+  <article class="glass-card glass-card-hover p-5 sm:p-6 animate-fade-up" data-slot="root">
     <div class="flex flex-wrap items-center gap-2">
-      <a data-slot="title" href="#" class="text-base font-semibold text-primary transition-colors hover:text-brand-text"></a>
+      <a data-slot="title" href="#" class="font-display text-base font-semibold text-primary transition-colors hover:text-brand-text"></a>
       <span data-slot="badge-featured" hidden class="badge badge-accent">{{ icon('sparkles', 'w-3 h-3 mr-0.5') }}精华</span>
       <span data-slot="badge-settled" hidden class="badge badge-brand">已结算</span>
       <span data-slot="badge-bounty" hidden class="badge badge-accent"></span>
@@ -257,11 +257,11 @@
     <details data-slot="ai-summary" hidden
              class="mt-3 rounded-xl border border-accent-border bg-accent-soft px-3.5 py-2 text-xs text-secondary">
       <summary class="cursor-pointer select-none font-medium text-accent-text transition-opacity hover:opacity-80">
-        <span class="badge badge-accent mr-1.5 !px-1.5 !py-0 !text-[10px]">AI</span>AI 要点摘要（展开阅读）
+        {{ icon('sparkles', 'mr-1 inline h-3.5 w-3.5 text-accent-text') }}AI 要点摘要（展开阅读）
       </summary>
       <div data-slot="ai-summary-body" class="md-body mt-2 leading-6 text-secondary"></div>
     </details>
-    <div class="mt-3.5 flex flex-wrap items-center gap-x-3.5 gap-y-1.5 border-t border-default/60 pt-3 text-xs text-muted">
+    <div class="mt-3.5 flex flex-wrap items-center gap-x-3.5 gap-y-1.5 border-t border-default pt-3 text-xs text-muted">
       <span class="flex items-center gap-1.5 font-medium text-secondary">
         <img data-slot="avatar" hidden alt="" class="w-5 h-5 rounded-full object-cover avatar-ring">
         <span data-slot="author"></span>

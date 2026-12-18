@@ -20,6 +20,7 @@
     if (ZY.motion.reveal) ZY.motion.reveal();
     if (ZY.motion.countUp) ZY.motion.countUp();
     if (ZY.motion.bindSpotlight) ZY.motion.bindSpotlight();
+    if (ZY.motion.initFx) ZY.motion.initFx();
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initMotion);

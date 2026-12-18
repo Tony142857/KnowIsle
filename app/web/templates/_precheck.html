@@ -3,10 +3,10 @@
    precheck_result JSONB 形如 {format_ok, duplicate, sensitive_hits:[],
    ai_review:{relevance,completeness,quality,issues:[],suggested_chapter}|{error},
    hard_fail, reason}；为 None 时表示预检仍在进行。 #}
-{% macro precheck_panel(p) %}
-<div class="bento-card p-5">
+{% macro precheck_panel(p, embedded=false) %}
+<div class="{{ 'rounded-2xl bg-surface-inset p-4 sm:p-5' if embedded else 'glass-card p-5' }}">
   <div class="flex items-center justify-between gap-2">
-    <h3 class="flex items-center gap-2 text-sm font-semibold text-primary">
+    <h3 class="flex items-center gap-2 font-display text-sm font-semibold text-primary">
       {{ icon('shield-check', 'w-4 h-4 text-brand-text') }}
       <span>自动预检结果</span>
     </h3>
@@ -64,7 +64,7 @@
                               ('完整性', p.ai_review.completeness),
                               ('质量', p.ai_review.quality)] %}
       <div class="precheck-score-card">
-        <dd class="text-xl font-bold tabular-nums
+        <dd class="font-display text-xl font-bold tabular-nums
                    {{ 'text-brand-text' if score >= 70 else ('text-danger' if score < 50 else 'text-primary') }}">
           {{ score }}
         </dd>

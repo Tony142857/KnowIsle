@@ -149,6 +149,7 @@ window.ZY = window.ZY || {};
         if (open) {
           prevFocus = document.activeElement;
           if (window.ZY.motion) {
+            if (window.ZY.motion.stopScroll) window.ZY.motion.stopScroll();
             ZY.motion.enter(el.querySelector('.modal-panel, .cmd-palette') || el);
           }
           document.addEventListener('keydown', onKeydown);
@@ -160,6 +161,9 @@ window.ZY = window.ZY || {};
           }, 0);
         } else {
           document.removeEventListener('keydown', onKeydown);
+          if (window.ZY.motion && window.ZY.motion.startScroll) {
+            window.ZY.motion.startScroll();
+          }
           if (prevFocus && prevFocus.focus) prevFocus.focus();
           prevFocus = null;
         }
@@ -186,16 +190,43 @@ document.addEventListener('alpine:init', function () {
     };
   });
 
-  Alpine.data('navDropdown', function () {
+  Alpine.data('navDropdown', function (placement) {
     return {
       open: false,
+      _cleanupFloat: null,
+      init() {
+        var self = this;
+        this.$watch('open', function (isOpen) {
+          if (self._cleanupFloat) {
+            self._cleanupFloat();
+            self._cleanupFloat = null;
+          }
+          if (isOpen && window.ZY && window.ZY.fx && window.ZY.fx.positionDropdown &&
+              self.$refs && self.$refs.trigger && self.$refs.panel) {
+            self.$nextTick(function () {
+              if (!self.open) return;
+              self._cleanupFloat = window.ZY.fx.positionDropdown(
+                self.$refs.trigger,
+                self.$refs.panel,
+                placement || 'bottom-start'
+              );
+            });
+          }
+        });
+      },
+      destroy() {
+        if (this._cleanupFloat) {
+          this._cleanupFloat();
+          this._cleanupFloat = null;
+        }
+      },
       toggle() { this.open = !this.open; },
       close() { this.open = false; },
       openFocusFirst() {
         this.open = true;
         var self = this;
         this.$nextTick(function () {
-          var first = self.$refs.panel && self.$refs.panel.querySelector('a, button');
+          var first = self.$refs && self.$refs.panel && self.$refs.panel.querySelector('a, button');
           if (first && first.focus) first.focus();
         });
       },

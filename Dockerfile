@@ -52,6 +52,7 @@ RUN HF_ENDPOINT=https://hf-mirror.com python -c \
 
 COPY . .
 COPY --from=frontend-builder /build/app/web/static/dist/app.css /srv/knowisle/app/web/static/dist/app.css
+COPY --from=frontend-builder /build/app/web/static/dist/fx.min.js /srv/knowisle/app/web/static/dist/fx.min.js
 
 # v1.0 安全收尾：应用以非 root 用户运行（app/worker 共用）；/srv/knowisle 整体归属 app
 RUN groupadd --system app \

@@ -31,7 +31,7 @@
 {% endif %}
 
 {% if chunks %}
-<div class="card mb-4 p-4" role="search" aria-label="文档块内搜索">
+<div class="glass-card mb-4 p-4" role="search" aria-label="文档块内搜索">
   <label for="source-search-input" class="field-label">在原文中搜索</label>
   <div class="mt-1.5 flex flex-wrap items-center gap-2">
     <div class="relative min-w-0 flex-1">
@@ -66,7 +66,7 @@
 <div class="space-y-3.5">
   {% for c in chunks %}
   <article id="{{ c.chunk_id }}" data-sec="{{ c.section or '' }}"
-           class="chunk-card card scroll-mt-28 p-4 transition-shadow sm:p-5 animate-fade-up">
+           class="chunk-card glass-card scroll-mt-28 p-4 transition-shadow sm:p-5 animate-fade-up">
     <div class="flex flex-wrap items-center gap-2 border-b border-default pb-2.5 text-xs text-muted">
       <span class="rounded-md bg-surface-inset px-2 py-0.5 font-mono text-primary">{{ c.chunk_id }}</span>
       {% if c.section %}<span class="badge badge-brand">{{ c.section }}</span>{% endif %}
@@ -77,8 +77,8 @@
   {% endfor %}
 </div>
 {% else %}
-<div class="empty-state bg-surface-raised py-16 text-sm text-muted">
-  {{ illo('inbox', 'mx-auto mb-3 w-24 h-24') }}
+<div class="empty-state glass-card py-14 text-sm text-muted">
+  {{ illo('inbox', 'mx-auto mb-3 w-16 h-16 sm:w-20 sm:h-20') }}
   <p>该文档暂无解析文本块{% if doc.status == 'parsing' %}，解析完成后请刷新查看{% endif %}。</p>
 </div>
 {% endif %}

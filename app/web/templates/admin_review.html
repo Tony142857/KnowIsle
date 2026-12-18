@@ -17,15 +17,15 @@
 {# 终审队列：每个任务完整展开（协审意见聚合 + 预检摘要 + 延迟加载预览 + 裁决） #}
 <section>
   <div class="mb-3 flex items-center gap-2.5">
-    <h2 class="text-lg font-semibold text-primary">待终审</h2>
+    <h2 class="font-display text-lg font-semibold text-primary">待终审</h2>
     <span id="final-queue-count" class="badge badge-accent tabular-nums">{{ final_tasks|length }} 条</span>
   </div>
   {% if final_tasks %}
   <div class="space-y-6">
     {% for t in final_tasks %}
-    <div class="bento-card p-5 sm:p-6 animate-fade-up" id="final-task-{{ t.task_id }}" x-data='finalVerdict({{ t.task_id }}, {{ t.preview_url|tojson }})'>
+    <div class="glass-card p-5 sm:p-6 animate-fade-up" id="final-task-{{ t.task_id }}" x-data='finalVerdict({{ t.task_id }}, {{ t.preview_url|tojson }})'>
       <div class="flex flex-wrap items-center gap-2.5">
-        <h3 class="text-base font-semibold text-primary">{{ t.resource.title }}</h3>
+        <h3 class="font-display text-base font-semibold text-primary">{{ t.resource.title }}</h3>
         <span class="badge badge-accent">待终审</span>
         <span class="ml-auto text-xs text-muted">
           进入终审
@@ -42,11 +42,11 @@
       {% endif %}
 
       <div class="mt-4 grid gap-4 lg:grid-cols-2">
-        {{ precheck_panel(t.precheck) }}
+        {{ precheck_panel(t.precheck, embedded=true) }}
 
         {# 协审意见聚合（时间线样式：左侧竖线 + 双主题 .timeline-dot-*） #}
-        <div class="rounded-card border border-default bg-surface-inset p-5">
-          <h4 class="text-sm font-semibold text-primary">协审意见</h4>
+        <div class="rounded-2xl bg-surface-inset p-4 sm:p-5">
+          <h4 class="font-display text-sm font-semibold text-primary">协审意见</h4>
           {% if t.records %}
           <ol class="mt-3.5 space-y-3 border-l-2 border-default pl-4">
             {% for r in t.records %}
@@ -78,7 +78,7 @@
           <span x-text="previewOpen ? '收起预览' : '展开并加载预览'"></span>
         </button>
         <div x-show="previewOpen" x-cloak class="mt-3">
-          <div x-show="previewFailed" role="alert" class="empty-state bg-surface-raised py-12 text-sm">
+          <div x-show="previewFailed" role="alert" class="empty-state py-12 text-sm">
             <p x-text="previewMessage || '预览加载失败，请重试。'"></p>
             <button type="button" @click="loadPreview()" class="btn btn-secondary mt-3">重试预览</button>
           </div>
@@ -103,7 +103,7 @@
                   class="input-base"></textarea>
         <div class="mt-3 flex gap-2.5">
           <button @click="submit('approve')" :disabled="loading || submitted"
-                  class="btn btn-primary">
+                  class="btn btn-primary" data-magnetic>
             {{ icon('check', 'w-4 h-4') }}<span>终审通过</span>
           </button>
           <button @click="submit('reject')" :disabled="loading || submitted" class="btn btn-danger">
@@ -115,8 +115,8 @@
     {% endfor %}
   </div>
   {% else %}
-  <div class="empty-state bg-surface-raised py-16">
-    {{ illo('inbox', 'mx-auto w-28 h-28') }}
+  <div class="empty-state glass-card py-14">
+    {{ illo('inbox', 'mx-auto w-16 h-16 sm:w-20 sm:h-20') }}
     <p class="mt-4 text-base font-semibold text-primary">终审队列已清空</p>
     <p class="mt-1.5 text-sm text-muted">新的投稿通过协审后会进入这里。</p>
     <a href="/admin" class="btn btn-secondary mt-5">返回管理后台</a>
@@ -128,13 +128,13 @@
 {% if co_tasks %}
 <section class="mt-10" x-data="coReviewBoard()">
   <div class="mb-3 flex items-center gap-2.5">
-    <h2 class="text-lg font-semibold text-primary">等待协审</h2>
+    <h2 class="font-display text-lg font-semibold text-primary">等待协审</h2>
     <span id="co-queue-count" class="badge badge-slate tabular-nums">{{ co_tasks|length }} 条</span>
   </div>
-  <div class="bento-card overflow-hidden">
+  <div class="glass-card overflow-hidden">
     <ul class="divide-y divide-default">
       {% for t in co_tasks %}
-      <li class="flex flex-wrap items-center gap-3 px-4 py-3.5 text-sm transition-colors hover:bg-surface-inset/60"
+      <li class="flex flex-wrap items-center gap-3 px-4 py-3.5 text-sm transition-colors hover:bg-surface-inset"
           id="co-task-{{ t.task_id }}" :aria-busy="busyTask === {{ t.task_id }}">
         <span class="min-w-0 flex-1 truncate font-medium text-primary">{{ t.resource.title }}</span>
         <span class="text-xs text-muted">{{ t.course_name }} · {{ t.uploader_nickname }}</span>
@@ -163,8 +163,8 @@
   <div x-show="reassignOpen" x-cloak @click.self="closeReassign()" @keydown.escape.window="closeReassign()"
        id="reassign-modal" role="dialog" aria-modal="true" aria-label="改派协审员"
        class="fixed inset-0 z-50 flex items-center justify-center modal-backdrop p-4 animate-fade-in">
-    <div class="modal-panel w-full max-w-md rounded-card border border-strong bg-surface-elevated p-5 shadow-lift animate-scale-in">
-      <h2 class="text-base font-semibold text-primary">改派协审员</h2>
+    <div data-lenis-prevent class="modal-panel glass-elevated w-full max-w-md rounded-2xl p-5 sm:p-6 animate-scale-in">
+      <h2 class="font-display text-base font-semibold text-primary">改派协审员</h2>
       <p class="mt-1 text-xs text-muted">搜索并点击选择新协审员（可多选）；不选择直接确认则自动重指派。</p>
       <div class="mt-3 flex gap-2">
         <input type="text" x-model="rq" x-ref="reassignInput" placeholder="学号 / 昵称"
@@ -181,7 +181,7 @@
       <p x-show="candidates && !candidates.length" x-cloak class="mt-3 text-sm text-muted">
         无匹配用户，换个关键词试试。
       </p>
-      <ul x-show="candidates && candidates.length" x-cloak
+      <ul data-lenis-prevent x-show="candidates && candidates.length" x-cloak
           class="mt-3 max-h-56 divide-y divide-default overflow-y-auto rounded-lg border border-default">
         <template x-for="u in candidates" :key="u.id">
           <li>
@@ -220,8 +220,8 @@
 {# 最近完成 #}
 {% if done_tasks %}
 <section class="mt-10">
-  <h2 class="mb-3 text-lg font-semibold text-primary">最近完成</h2>
-  <div class="bento-card overflow-hidden">
+  <h2 class="mb-3 font-display text-lg font-semibold text-primary">最近完成</h2>
+  <div class="glass-card overflow-hidden">
     <ul class="divide-y divide-default">
       {% for t in done_tasks %}
       <li class="flex flex-wrap items-center gap-3 px-4 py-3 text-sm">

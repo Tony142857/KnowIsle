@@ -58,6 +58,7 @@
       checked: {},
       expanded: {},
       shortNotes: {},
+      _celebrated: false,
 
       httpErrorHint(status, detail) {
         if (detail) return detail;
@@ -177,10 +178,22 @@
         return '';
       },
 
+      _maybeCelebrate() {
+        if (this._celebrated) return;
+        var stats = this.quizStats();
+        if (stats.totalChoice > 0 && stats.graded === stats.totalChoice && stats.accuracy >= 80) {
+          this._celebrated = true;
+          if (window.ZY && window.ZY.motion && window.ZY.motion.celebrate) {
+            window.ZY.motion.celebrate();
+          }
+        }
+      },
+
       checkQuestion(i) {
         if (this.picked[i] == null) return;
         this.checked[i] = true;
         this.expanded[i] = true;
+        this._maybeCelebrate();
       },
 
       toggleExplain(i) {
@@ -195,6 +208,7 @@
           }
           this.expanded[i] = true;
         }
+        this._maybeCelebrate();
       },
 
       resetQuiz() {
@@ -202,6 +216,7 @@
         this.checked = {};
         this.expanded = {};
         this.shortNotes = {};
+        this._celebrated = false;
       },
 
       quizStats() {

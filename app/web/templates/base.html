@@ -32,12 +32,13 @@
   {% block head %}{% endblock %}
 </head>
 <body class="min-h-screen bg-surface-page text-primary flex flex-col">
+  <canvas id="zy-aurora-canvas" class="aurora-canvas pointer-events-none" aria-hidden="true"></canvas>
   <a href="#main-content" class="skip-link">跳到正文</a>
 
-  {# ===== 单行 64px 悬浮磨砂顶栏（v1.5） ===== #}
-  <header class="nav-shell" x-data="mobileNav()" @keydown.escape.window="close()">
+  {# ===== 单行 64px 悬浮极光玻璃顶栏（v1.6） ===== #}
+  <header class="nav-shell glass-nav" x-data="mobileNav()" @keydown.escape.window="close()">
     <nav class="page-shell h-16 px-4 sm:px-6 lg:px-8 flex items-center gap-3 lg:gap-5" aria-label="主导航">
-      <a href="/" class="shrink-0" aria-label="知屿首页">{{ brand_lockup() }}</a>
+      <a href="/" data-magnetic class="shrink-0" aria-label="知屿首页">{{ brand_lockup() }}</a>
 
       {% set square_items = [
         ('discuss',    '/boards/discuss',    '讨论区'),
@@ -55,16 +56,16 @@
         <a href="/boards/qa" aria-current="{{ 'page' if active == 'qa' else 'false' }}"
            class="nav-pill {{ 'nav-pill-active' if active == 'qa' }}">知屿问答</a>
 
-        {# 社区广场下拉菜单 #}
-        <div class="relative" x-data="navDropdown()" @mouseenter="open = true" @mouseleave="open = false"
+        {# 社区广场下拉菜单（Floating UI 边界定位兜底） #}
+        <div class="relative" x-data="navDropdown('bottom-start')" @mouseenter="open = true" @mouseleave="open = false"
              @click.outside="close()" @keydown.escape.stop="close()">
-          <button type="button" @click="toggle()" @keydown.arrow-down.prevent="openFocusFirst()"
+          <button type="button" x-ref="trigger" @click="toggle()" @keydown.arrow-down.prevent="openFocusFirst()"
                   :aria-expanded="open" aria-haspopup="true"
                   class="nav-pill {{ 'nav-pill-active' if square_active }}">
             <span>社区广场</span>
             {{ icon('chevron-down', 'h-3.5 w-3.5') }}
           </button>
-          <div x-ref="panel" x-show="open" x-cloak class="nav-dropdown-panel left-0">
+          <div x-ref="panel" x-show="open" x-cloak class="nav-dropdown-panel glass-elevated left-0" data-lenis-prevent>
             {% for key, href, label in square_items %}
             <a href="{{ href }}" aria-current="{{ 'page' if active == key else 'false' }}"
                @click="close()" class="nav-dropdown-item">{{ label }}</a>
@@ -76,16 +77,16 @@
            class="nav-pill {{ 'nav-pill-active' if active == 'review_tools' }}">复习工具</a>
 
         {% if user and user.role in ('reviewer', 'admin') %}
-        <div class="relative" x-data="navDropdown()" @mouseenter="open = true" @mouseleave="open = false"
+        <div class="relative" x-data="navDropdown('bottom-start')" @mouseenter="open = true" @mouseleave="open = false"
              @click.outside="close()" @keydown.escape.stop="close()">
-          <button type="button" @click="toggle()" @keydown.arrow-down.prevent="openFocusFirst()"
+          <button type="button" x-ref="trigger" @click="toggle()" @keydown.arrow-down.prevent="openFocusFirst()"
                   :aria-expanded="open" aria-haspopup="true"
                   class="nav-pill {{ 'nav-pill-active' if work_active }}">
             {{ icon('shield-check', 'h-4 w-4') }}
             <span>工作台</span>
             {{ icon('chevron-down', 'h-3.5 w-3.5') }}
           </button>
-          <div x-ref="panel" x-show="open" x-cloak class="nav-dropdown-panel left-0">
+          <div x-ref="panel" x-show="open" x-cloak class="nav-dropdown-panel glass-elevated left-0" data-lenis-prevent>
             <a href="/review" aria-current="{{ 'page' if active == 'review' else 'false' }}"
                @click="close()" class="nav-dropdown-item">协审工作台</a>
             {% if user.role == 'admin' %}
@@ -112,7 +113,7 @@
           {{ icon('search', 'h-5 w-5') }}
         </button>
 
-        <button type="button" x-data="themeSwitcher()" @click="toggle()"
+        <button type="button" data-magnetic x-data="themeSwitcher()" @click="toggle()"
                 :aria-pressed="theme === 'dark'"
                 :aria-label="theme === 'dark' ? '切换为浅色主题' : '切换为深色主题'"
                 title="切换浅色 / 深色主题" class="theme-toggle">
@@ -130,8 +131,8 @@
 
         <div class="hidden lg:flex items-center">
           {% if user %}
-          <div class="relative" x-data="navDropdown()" @click.outside="close()" @keydown.escape.stop="close()">
-            <button type="button" @click="toggle()" :aria-expanded="open" aria-haspopup="true"
+          <div class="relative" x-data="navDropdown('bottom-end')" @click.outside="close()" @keydown.escape.stop="close()">
+            <button type="button" x-ref="trigger" @click="toggle()" :aria-expanded="open" aria-haspopup="true"
                     class="flex items-center gap-2 rounded-full border border-default bg-surface-raised py-1 pl-1.5 pr-2.5 text-sm transition-colors hover:border-brand-soft">
               {% if user.avatar_url %}
               <img data-top-avatar src="{{ user.avatar_url }}" alt="" class="h-7 w-7 rounded-full object-cover avatar-ring">
@@ -145,7 +146,7 @@
               {{ icon('chevron-down', 'h-3.5 w-3.5 text-muted') }}
             </button>
 
-            <div x-ref="panel" x-show="open" x-cloak class="nav-dropdown-panel right-0 w-56">
+            <div x-ref="panel" x-show="open" x-cloak class="nav-dropdown-panel glass-elevated right-0 w-56" data-lenis-prevent>
               <div class="px-3 py-2 border-b border-default mb-1">
                 <p class="text-sm font-semibold text-primary truncate">{{ user.nickname }}</p>
                 <p class="text-xs text-muted">
@@ -174,7 +175,7 @@
             </div>
           </div>
           {% else %}
-          <a href="/login" class="btn btn-primary btn-sm">登录</a>
+          <a href="/login" data-magnetic class="btn btn-primary btn-sm">登录</a>
           {% endif %}
         </div>
 
@@ -188,7 +189,7 @@
     </nav>
 
     {# ===== 移动端分层玻璃抽屉面板 ===== #}
-    <div id="mobile-navigation" x-ref="mobilePanel" x-show="mobileOpen" x-cloak class="lg:hidden mobile-drawer drawer-panel">
+    <div id="mobile-navigation" x-ref="mobilePanel" x-show="mobileOpen" x-cloak class="lg:hidden mobile-drawer drawer-panel" data-lenis-prevent>
       <div class="page-shell px-4 py-4 space-y-2">
         <form action="/search" method="get" class="pb-1" role="search">
           <label for="mobile-search" class="sr-only">搜索帖子或资料</label>
@@ -294,14 +295,14 @@
     </div>
   </footer>
 
-  {# ===== ⌘K 全局命令面板 ===== #}
+  {# ===== Raycast 级玻璃 ⌘K 全局命令面板 ===== #}
   <div x-data="commandPalette()" @zy-cmd-open.window="openPalette()">
     <div x-ref="dialog" x-show="open" x-cloak @click.self="close()" @keydown.escape.window="if (open) close()" role="dialog" aria-modal="true" aria-labelledby="zy-cmd-title"
          class="fixed inset-0 z-50 flex items-start justify-center modal-backdrop p-4 pt-16 sm:pt-24 animate-fade-in">
-      <div class="cmd-palette animate-scale-in">
+      <div class="cmd-palette glass-elevated animate-scale-in">
         <h2 id="zy-cmd-title" class="sr-only">全局命令与快捷搜索</h2>
-        <div class="flex items-center gap-2.5 border-b border-default px-4">
-          {{ icon('search', 'h-4 w-4 text-muted shrink-0') }}
+        <div class="flex items-center gap-3 border-b border-default px-4 py-0.5">
+          {{ icon('search', 'h-4 w-4 text-brand shrink-0') }}
           <label for="zy-cmd-input" class="sr-only">输入关键词或跳转命令</label>
           <input id="zy-cmd-input" x-ref="input" x-model="query" type="search" autocomplete="off"
                  placeholder="搜索课程资料、社区帖子，或选择快捷直达…"
@@ -313,12 +314,18 @@
           <button type="button" @click="close()" class="cmd-kbd hover:border-brand-soft" aria-label="关闭命令面板">Esc</button>
         </div>
 
-        <div class="max-h-80 overflow-y-auto p-2 space-y-1">
+        <div class="max-h-80 overflow-y-auto p-2.5 space-y-1" data-lenis-prevent>
           <p x-show="loading" class="px-3 py-2 text-xs text-muted">正在检索全站内容…</p>
           <p x-show="error" x-text="error" role="alert" class="px-3 py-2 text-xs text-danger"></p>
           <template x-for="(item, idx) in flatItems()" :key="item.kind + ':' + item.title + ':' + idx">
             <button type="button" @click="activate(item)" @mouseenter="activeIndex = idx"
                     class="cmd-item" :class="activeIndex === idx ? 'cmd-item-active' : ''">
+              <span class="cmd-item-icon" aria-hidden="true">
+                <span x-show="item.kind === 'post'">{{ icon('message', 'h-4 w-4') }}</span>
+                <span x-show="item.kind === 'resource'">{{ icon('file-text', 'h-4 w-4') }}</span>
+                <span x-show="item.kind === 'theme'">{{ icon('sun', 'h-4 w-4') }}</span>
+                <span x-show="item.kind !== 'post' && item.kind !== 'resource' && item.kind !== 'theme'">{{ icon('compass', 'h-4 w-4') }}</span>
+              </span>
               <span class="min-w-0 flex-1">
                 <span class="block truncate font-medium text-primary" x-text="item.title"></span>
                 <span class="block truncate text-xs text-muted" x-text="item.subtitle"></span>
@@ -341,7 +348,7 @@
     <div x-show="open" x-cloak @click.self="close()" @keydown.escape.window="close()"
          role="dialog" aria-modal="true" aria-labelledby="zy-confirm-title"
          class="fixed inset-0 z-50 flex items-center justify-center modal-backdrop p-4 animate-fade-in">
-      <div class="modal-panel w-full max-w-sm rounded-card border border-strong bg-surface-elevated p-5 shadow-lift animate-scale-in">
+      <div class="modal-panel glass-elevated w-full max-w-sm rounded-card p-5 animate-scale-in" data-lenis-prevent>
         <h2 id="zy-confirm-title" class="flex items-center gap-1.5 text-base font-semibold text-primary">
           <span x-show="danger" x-cloak class="shrink-0 text-danger">{{ icon('warn', 'h-5 w-5') }}</span>
           <span x-text="title"></span>
@@ -363,8 +370,8 @@
   <div x-data="reportModal()" @zy-report.window="ask($event.detail)">
     <div x-show="open" x-cloak role="dialog" aria-modal="true" aria-labelledby="zy-report-title"
          class="fixed inset-0 z-50 flex items-center justify-center modal-backdrop p-4">
-      <form @submit.prevent="submit()" class="modal-panel w-full max-w-md rounded-card border border-strong bg-surface-elevated p-5 shadow-lift"
-            :aria-busy="loading">
+      <form @submit.prevent="submit()" class="modal-panel glass-elevated w-full max-w-md rounded-card p-5"
+            :aria-busy="loading" data-lenis-prevent>
         <h2 id="zy-report-title" class="text-base font-semibold text-primary">举报内容</h2>
         <p class="mt-1 text-sm text-muted">请说明需要管理员核查的问题，恶意举报可能影响信用分。</p>
         <label for="zy-report-reason" class="mt-4 block text-sm font-medium text-primary">举报理由</label>

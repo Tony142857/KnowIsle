@@ -13,10 +13,10 @@ body {
   min-height: 100vh;
   background-color: var(--surface-page);
   background-image:
-    radial-gradient(62rem 36rem at 12% -6%, var(--aura-primary), transparent 68%),
-    radial-gradient(48rem 32rem at 90% 8%, var(--aura-secondary), transparent 66%),
-    radial-gradient(circle, var(--grid-dot) 1px, transparent 1px);
-  background-size: auto, auto, 24px 24px;
+    radial-gradient(64rem 38rem at 10% -8%, var(--aura-primary), transparent 68%),
+    radial-gradient(50rem 34rem at 90% 10%, var(--aura-secondary), transparent 66%),
+    radial-gradient(44rem 30rem at 48% 100%, var(--aura-tertiary), transparent 70%);
+  background-attachment: fixed;
   color: var(--text-primary);
   font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "PingFang SC",
     "HarmonyOS Sans SC", "MiSans", "Microsoft YaHei UI", "Noto Sans CJK SC", sans-serif;
@@ -24,6 +24,16 @@ body {
   line-height: 1.75;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+.font-display,
+.text-display-hero,
+.text-title,
+.text-section-title {
+  font-family: "Outfit", "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "PingFang SC",
+    "HarmonyOS Sans SC", "Microsoft YaHei UI", "Noto Sans CJK SC", sans-serif;
 }
 
 html.theme-transition *,
@@ -193,6 +203,10 @@ main:focus {
   .card,
   .card-tinted,
   .bento-card,
+  .glass-card,
+  .glass-nav,
+  .glass-elevated,
+  .showcase-stage,
   .glass-panel,
   .surface,
   .surface-inset,
@@ -221,6 +235,7 @@ main:focus {
 }
 
 @media print {
+  #zy-aurora-canvas,
   header,
   footer,
   #flash,

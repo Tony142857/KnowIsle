@@ -86,6 +86,7 @@ def test_index_page_renders_stats_and_feed_skeleton():
         FakeResult(scalar=12),  # 公共课程数
         FakeResult(scalar=34),  # 上架资源数
         FakeResult(scalar=56),  # 帖子数
+        FakeResult(rows=[]),    # 精选公共课程
     ])
     with http_client(session, USER) as client:
         resp = client.get("/")
@@ -95,7 +96,10 @@ def test_index_page_renders_stats_and_feed_skeleton():
     assert "v0." not in resp.text  # 版本角标属开发痕迹，首页不再外露
     # 匿名态：无「我的动态」，渲染登录引导卡
     session = FakeSession(results=[
-        FakeResult(scalar=1), FakeResult(scalar=2), FakeResult(scalar=3),
+        FakeResult(scalar=1),
+        FakeResult(scalar=2),
+        FakeResult(scalar=3),
+        FakeResult(rows=[]),
     ])
     with http_client(session) as client:
         resp = client.get("/")
@@ -105,11 +109,80 @@ def test_index_page_renders_stats_and_feed_skeleton():
 
 
 def test_index_page_db_failure_degrades_stats():
-    # DB 不可用：统计行降级为不展示，页面其余照常渲染（与板块列表降级惯例一致）
+    # DB 不可用：统计行与精选课程均降级为空，页面其余照常渲染
     with http_client(FakeSession(boom=True)) as client:
         resp = client.get("/")
     assert resp.status_code == 200
     assert "每门课程是一座知识岛屿" in resp.text
+    assert resp.context["stats"] is None
+    assert resp.context["featured_courses"] == []
+
+
+def test_index_page_featured_courses_and_partial_degradation():
+    session = FakeSession(results=[
+        FakeResult(scalar=3),
+        FakeResult(scalar=3),
+        FakeResult(scalar=9),
+        FakeResult(rows=[
+            (
+                make_course(10, name="数据结构", description="核心基础课"),
+                "计算机科学与技术",
+                5,
+                2,
+            ),
+            (
+                make_course(11, name="计算机网络", description=None),
+                None,
+                4,
+                0,
+            ),
+        ]),
+    ])
+    with http_client(session) as client:
+        resp = client.get("/")
+    assert resp.status_code == 200
+    assert "数据结构" in resp.text and "计算机科学与技术" in resp.text
+    assert "计算机网络" in resp.text
+    assert resp.context["featured_courses"] == [
+        {
+            "id": 10,
+            "name": "数据结构",
+            "description": "核心基础课",
+            "major_name": "计算机科学与技术",
+            "chapter_count": 5,
+            "resource_count": 2,
+        },
+        {
+            "id": 11,
+            "name": "计算机网络",
+            "description": "",
+            "major_name": "",
+            "chapter_count": 4,
+            "resource_count": 0,
+        },
+    ]
+
+    class _FailOnFourthExecute(FakeSession):
+        def __init__(self, **kwargs):
+            super().__init__(**kwargs)
+            self._calls = 0
+
+        async def execute(self, stmt, *args, **kwargs):
+            self._calls += 1
+            if self._calls == 4:
+                raise RuntimeError("featured query failed")
+            return await super().execute(stmt, *args, **kwargs)
+
+    partial = _FailOnFourthExecute(results=[
+        FakeResult(scalar=3),
+        FakeResult(scalar=3),
+        FakeResult(scalar=9),
+    ])
+    with http_client(partial) as client:
+        resp = client.get("/")
+    assert resp.status_code == 200
+    assert resp.context["stats"] == {"courses": 3, "resources": 3, "posts": 9}
+    assert resp.context["featured_courses"] == []
 
 
 # ---------------------------------------------------------------------------
@@ -158,6 +231,9 @@ def test_course_detail_renders_chapter_tree():
         resp = client.get("/courses/5")
     assert resp.status_code == 200
     assert "操作系统" in resp.text and "第 1 章 概述" in resp.text
+    assert 'data-lenis-prevent' in resp.text
+    assert 'id="course-resource-grid"' in resp.text
+    assert "glass-tabs" in resp.text
     # admin 可见未开放课程（含我的关注状态查询）
     gets = {(Course, 5): make_course(status="pending"), (Major, 3): make_major()}
     session = FakeSession(gets=gets, results=[
@@ -196,6 +272,7 @@ def test_library_page_requires_login_and_renders_tree():
         resp = client.get("/library")
     assert resp.status_code == 200
     assert "我的课程" in resp.text and "笔记.pdf" in resp.text
+    assert "upload-pod" in resp.text and "data-lenis-prevent" in resp.text
     # 空库：无章节/文档/投稿查询
     session = FakeSession(results=[FakeResult(rows=[]), FakeResult(rows=[])])
     with http_client(session, USER) as client:
@@ -289,6 +366,7 @@ def test_resource_detail_page_renders():
         resp = client.get("/resources/21")
     assert resp.status_code == 200
     assert "操作系统笔记" in resp.text and "上传者" in resp.text
+    assert "glass-elevated" in resp.text and "data-lenis-prevent" in resp.text
     # word 资源：预览可用性走 public 副本查询
     gets[(Document, 11)] = make_doc(11, owner_id=9, file_type="word")
     public_copy = make_doc(12, scope="public", preview_key="preview/12/m.pdf")
@@ -368,6 +446,7 @@ def test_review_workbench_queue_and_selection():
     with http_client(session, reviewer) as client:
         resp = client.get("/review", params={"task": 41})
     assert resp.status_code == 200 and "可以" in resp.text
+    assert "data-lenis-prevent" in resp.text
     # 选中未指派给本人的任务：404
     session = FakeSession(results=[FakeResult(rows=[row])])
     with http_client(session, reviewer) as client:
@@ -378,7 +457,12 @@ def test_admin_pages_role_gate():
     with http_client(FakeSession(), USER) as client:
         assert client.get("/admin").status_code == 404
     with http_client(FakeSession(), ADMIN) as client:
-        assert client.get("/admin").status_code == 200
+        resp = client.get("/admin")
+        assert resp.status_code == 200
+        assert "glass-tabs" in resp.text
+        assert "data-lenis-prevent" in resp.text
+        assert 'x-data="adminDashboard()"' in resp.text
+        assert '<div class="bento-card p-5" x-data="adminDashboard()"' not in resp.text
 
 
 def test_admin_review_page_renders_queues():
@@ -416,6 +500,7 @@ def test_board_page_qa_renders_posts():
         resp = client.get("/boards/qa")
     assert resp.status_code == 200
     assert "测试帖子" in resp.text and "作者" in resp.text
+    assert "glass-tabs" in resp.text
 
 
 def test_board_page_experience_tag_cloud_and_grades():
@@ -503,6 +588,7 @@ def test_post_detail_qa_done_with_citations(monkeypatch):
     assert citation_calls == [post]  # 页面渲染同样传入明确帖子，避免相同正文引用歧义
     assert "AI 助教首答" in resp.text
     assert "/documents/3/source#pub_d1_00001" in resp.text  # 引用切片渲染溯源链接
+    assert "max-w-3xl" in resp.text and "ai-card-brand" in resp.text
 
 
 def test_post_detail_experience_summary_done():
@@ -530,6 +616,8 @@ def test_me_page_renders_growth():
     with http_client(session, USER) as client:
         resp = client.get("/me")
     assert resp.status_code == 200
+    assert "me-hero-card" in resp.text
+    assert "glass-tabs" in resp.text and "data-lenis-prevent" in resp.text
 
 
 def test_search_page_sanitizes_params():

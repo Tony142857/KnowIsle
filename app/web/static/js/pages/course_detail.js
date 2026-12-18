@@ -89,7 +89,28 @@
       },
 
       setViewMode(mode) {
-        if (mode === 'grid' || mode === 'list') this.viewMode = mode;
+        if ((mode !== 'grid' && mode !== 'list') || this.viewMode === mode) return;
+        this.viewMode = mode;
+        var grid = typeof document !== 'undefined' && document.getElementById
+          ? document.getElementById('course-resource-grid')
+          : null;
+        if (!grid || !grid.classList) return;
+        var applyLayout = () => {
+          var isList = this.viewMode === 'list';
+          grid.classList.toggle('grid-cols-1', isList);
+          grid.classList.toggle('sm:grid-cols-2', !isList);
+        };
+        var cards = grid.querySelectorAll ? grid.querySelectorAll('[data-flip-card]') : null;
+        if (cards && cards.length && window.ZY && window.ZY.motion &&
+            typeof window.ZY.motion.flipLayout === 'function') {
+          window.ZY.motion.flipLayout(cards, applyLayout, {
+            duration: 0.36,
+            ease: 'power3.out',
+            stagger: 0.02,
+          });
+        } else {
+          applyLayout();
+        }
       },
 
       filterChapters() {

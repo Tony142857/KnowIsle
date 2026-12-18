@@ -150,7 +150,7 @@
           if (!wrap) {
             wrap = document.createElement('div');
             wrap.className = 'comment-children mt-3 space-y-3' +
-              (nodeDepth(this.$root) < 4 ? ' ml-4 border-l-2 border-default pl-4' : '');
+              (nodeDepth(this.$root) < 4 ? ' ml-4 comment-thread-line pl-4' : '');
             this.$root.appendChild(wrap);
           }
           wrap.appendChild(node);
@@ -171,6 +171,9 @@
           const badge = this.$root.querySelector(':scope > .comment-head [data-slot="accepted-badge"]');
           if (badge) badge.hidden = false;
           window.dispatchEvent(new CustomEvent('zy:accepted', {detail: {commentId: commentId}}));
+          if (window.ZY && window.ZY.motion && typeof window.ZY.motion.celebrate === 'function') {
+            window.ZY.motion.celebrate({particleCount: 36, spread: 52});
+          }
           ZY.toast(data.score_granted ? ('已采纳，对方获得 ' + data.score_granted + ' 贡献分') : '已采纳', 'success');
         } catch (e) { this.error = e.message; }
         finally { this.loading = false; }
@@ -188,7 +191,7 @@
     badge.className = 'badge ' + (palette === 'accent' ? 'badge-accent' : 'badge-brand');
     badge.textContent = 'AI';
     const h = document.createElement('h2');
-    h.className = 'text-sm font-semibold text-primary';
+    h.className = 'font-display text-sm font-semibold text-primary';
     h.textContent = title;
     const note = document.createElement('span');
     note.className = 'badge ' + (palette === 'accent' ? 'badge-slate' : 'badge-accent');

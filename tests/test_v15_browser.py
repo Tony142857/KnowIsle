@@ -43,7 +43,7 @@ def docs_shot(page, name: str) -> None:
 def set_theme(page, theme: str) -> None:
     page.evaluate(
         """(t) => {
-          localStorage.setItem('knowisle-theme', t);
+          localStorage.setItem('zhiyu:theme', t);
           document.documentElement.dataset.theme = t;
           window.dispatchEvent(new CustomEvent('zy:theme-change', {detail: {theme: t}}));
         }""",
@@ -413,7 +413,10 @@ def test_v15_key_user_journeys_and_real_llm():
         page.get_by_role("button", name="创建课程", exact=True).click()
         expect(page.get_by_text(course_name, exact=True)).to_be_visible(timeout=10000)
 
-        cards = page.locator("#semester-groups .bento-card, #sem-section-none .bento-card")
+        cards = page.locator(
+            "#semester-groups .glass-card, #semester-groups .bento-card,"
+            " #sem-section-none .glass-card, #sem-section-none .bento-card"
+        )
         card = cards.filter(has_text=course_name).first
         chat_href = card.locator('a[href^="/library/chat"]').first.get_attribute("href")
         m_course = re.search(r"course_id=(\d+)", chat_href or "")
@@ -480,7 +483,10 @@ def test_v15_key_user_journeys_and_real_llm():
 
         # 5. 投稿 -> 协审/终审（含延迟加载预览 iframe）
         page.goto(BASE + "/library", wait_until="networkidle")
-        cards = page.locator("#semester-groups .bento-card, #sem-section-none .bento-card")
+        cards = page.locator(
+            "#semester-groups .glass-card, #semester-groups .bento-card,"
+            " #sem-section-none .glass-card, #sem-section-none .bento-card"
+        )
         card = cards.filter(has_text=course_name).first
         card.locator('button:has-text("投稿到公共库")').first.click()
         page.locator("#submit-title").fill(f"v15 虚拟内存公式讲义 {doc_id}")
@@ -543,7 +549,9 @@ def test_v15_key_user_journeys_and_real_llm():
         expect(page.locator(".ai-card-brand .md-body")).to_be_visible(timeout=90000)
 
         page.goto(BASE + "/boards/experience", wait_until="networkidle")
-        exp_ai_link = page.locator("article.bento-card a[href^='/posts/']").first
+        exp_ai_link = page.locator(
+            "article.glass-card a[href^='/posts/'], article.bento-card a[href^='/posts/']"
+        ).first
         expect(exp_ai_link).to_be_visible()
         exp_ai_link.click()
         expect(page.locator(".ai-card-accent")).to_be_visible(timeout=15000)
