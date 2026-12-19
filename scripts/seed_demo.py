@@ -1134,7 +1134,7 @@ async def _seed_single_material(
     db.add(doc)
     await db.flush()
 
-    blocks = parse_by_file_type("markdown", data)
+    blocks = parse_by_file_type("markdown", data, spec["file_name"])
     chapter_ids = await tree_builder.build_tree(db, blocks, course.id)
     chunks = semantic_splitter.split_blocks(blocks, doc.id, "public", chapter_ids)
     await index_document_chunks(
@@ -1425,9 +1425,11 @@ async def reset_demo_materials(
     store = get_vector_store()
     try:
         if chunk_ids:
-            await store.delete(COLLECTION_PUBLIC, chunk_ids)
+            collection = await store.get_or_create_collection(COLLECTION_PUBLIC)
+            await store.delete(collection, chunk_ids)
         if summary_vec_ids:
-            await store.delete(COLLECTION_SUMMARIES, summary_vec_ids)
+            collection = await store.get_or_create_collection(COLLECTION_SUMMARIES)
+            await store.delete(collection, summary_vec_ids)
     except Exception as exc:
         warnings.append(f"清理 Chroma 演示向量失败：{exc}")
 

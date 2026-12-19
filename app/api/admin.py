@@ -12,16 +12,18 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
-from sqlalchemy import func, or_, select
+from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.search import escape_like
 from app.community.experience import SCORE_POST_FEATURED, validate_feature_target
+from app.core.library_cleanup import delete_public_course
 from app.core.platform_config import config_specs, set_config
 from app.identity.growth import apply_credit_change, grant_score
 from app.identity.rbac import require_admin, require_builder
 from app.moderation.assign import assign_reviewers
 from app.moderation.workflow import direct_verdict, final_verdict
+from app.storage.cache import get_redis
 from app.storage.db import get_db
 from app.storage.models import (
     AuditLog,
@@ -91,6 +93,116 @@ async def import_majors(
             "names": created}
 
 
+@router.get("/majors")
+async def list_admin_majors(
+    admin: Annotated[User, Depends(require_admin)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+):
+    """管理后台专业总览：含课程空间/用户/帖子引用计数，删除前可判断影响。"""
+    majors = (await db.execute(select(Major).order_by(Major.id))).scalars().all()
+    ids = [major.id for major in majors]
+    course_counts: dict[int, int] = {}
+    user_counts: dict[int, int] = {}
+    post_counts: dict[int, int] = {}
+    if ids:
+        course_counts = dict(
+            (
+                await db.execute(
+                    select(Course.major_id, func.count())
+                    .where(Course.major_id.in_(ids))
+                    .group_by(Course.major_id)
+                )
+            ).all()
+        )
+        user_counts = dict(
+            (
+                await db.execute(
+                    select(User.major_id, func.count())
+                    .where(User.major_id.in_(ids))
+                    .group_by(User.major_id)
+                )
+            ).all()
+        )
+        post_counts = dict(
+            (
+                await db.execute(
+                    select(Post.major_id, func.count())
+                    .where(Post.major_id.in_(ids))
+                    .group_by(Post.major_id)
+                )
+            ).all()
+        )
+    return {
+        "total": len(majors),
+        "items": [
+            {
+                "id": major.id,
+                "name": major.name,
+                "code": major.code,
+                "course_count": course_counts.get(major.id, 0),
+                "user_count": user_counts.get(major.id, 0),
+                "post_count": post_counts.get(major.id, 0),
+            }
+            for major in majors
+        ],
+    }
+
+
+@router.delete("/majors/{major_id}")
+async def delete_major(
+    major_id: int,
+    admin: Annotated[User, Depends(require_admin)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+):
+    """删除专业：有课程空间时拒绝；用户专业与帖子专业标记置空后保留内容，并写审计。"""
+    major = await db.get(Major, major_id)
+    if major is None:
+        raise HTTPException(status_code=404, detail="Not Found")
+    course_count = (
+        await db.execute(
+            select(func.count()).select_from(Course).where(Course.major_id == major.id)
+        )
+    ).scalar_one()
+    if course_count:
+        raise HTTPException(
+            status_code=409,
+            detail=f"该专业下还有 {course_count} 个课程空间，请先在「公共课程空间」删除课程后再删除专业",
+        )
+    user_count = (
+        await db.execute(
+            select(func.count()).select_from(User).where(User.major_id == major.id)
+        )
+    ).scalar_one()
+    post_count = (
+        await db.execute(
+            select(func.count()).select_from(Post).where(Post.major_id == major.id)
+        )
+    ).scalar_one()
+    await db.execute(update(User).where(User.major_id == major.id).values(major_id=None))
+    await db.execute(update(Post).where(Post.major_id == major.id).values(major_id=None))
+    await db.execute(delete(Major).where(Major.id == major.id))
+    await _audit(
+        db,
+        admin.id,
+        "major_delete",
+        {
+            "major_id": major.id,
+            "name": major.name,
+            "code": major.code,
+            "users_detached": user_count,
+            "posts_detached": post_count,
+        },
+    )
+    await db.commit()
+    return {
+        "deleted": True,
+        "major_id": major_id,
+        "name": major.name,
+        "users_detached": user_count,
+        "posts_detached": post_count,
+    }
+
+
 # ---------------------------------------------------------------------------
 # 空间管理：课程审批 / 停用（§4.1：学生申请审批开通）
 # ---------------------------------------------------------------------------
@@ -120,6 +232,23 @@ async def update_course(
                  {"course_id": course_id, "from": old_status, "to": payload.status})
     await db.commit()
     return {"id": course.id, "name": course.name, "status": course.status}
+
+
+@router.delete("/courses/{course_id}")
+async def delete_course(
+    course_id: int,
+    admin: Annotated[User, Depends(require_admin)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+):
+    """管理员彻底删除公共课程（保留社区帖子/AI 历史并解除关联，审计留痕）。"""
+    result = await delete_public_course(db, course_id)
+    await _audit(db, admin.id, "course_delete", result)
+    await db.commit()
+    try:
+        await get_redis().delete(f"rank:course:{course_id}")
+    except Exception:
+        logger.warning("删除公共课程后清理课程榜缓存失败 course_id=%s", course_id, exc_info=True)
+    return result
 
 # ---------------------------------------------------------------------------
 # 三级审核：任务总览与管理员终审（模块 B2，§12.2）
@@ -1144,4 +1273,3 @@ async def admin_dashboard(
             "uploads": await _daily(Document),
         },
     }
-

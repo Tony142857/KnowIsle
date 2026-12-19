@@ -120,8 +120,87 @@
           this.result = '导入完成：新增 ' + data.created + ' 个，跳过已存在 ' + data.skipped + ' 个';
           this.text = '';
           ZY.toast('专业导入完成', 'success');
+          window.dispatchEvent(new CustomEvent('admin:majors-changed', {detail: data}));
         } catch (e) { this.error = e.message; }
         finally { this.loading = false; }
+      },
+    };
+  }
+
+  // 专业管理：列表（含引用计数）+ 单个新增 + 删除（有课程空间时需先删除课程）
+  function adminMajors() {
+    return {
+      items: [], total: 0, loaded: false, loading: false, busyId: null,
+      error: '', result: '', form: {name: '', code: ''},
+      onTab(tab) { if (tab === 'space' && !this.loaded && !this.loading) this.load(); },
+      onMajorsChanged() { if (!this.loading) this.load(); },
+      async load() {
+        this.loading = true; this.error = '';
+        try {
+          const data = await ZY.api.get('/api/admin/majors');
+          this.items = data.items || [];
+          this.total = data.total || 0;
+          this.loaded = true;
+        } catch (e) { this.error = e.message; }
+        finally { this.loading = false; }
+      },
+      async create() {
+        if (this.loading) return;
+        this.error = ''; this.result = '';
+        const name = this.form.name.trim();
+        const code = this.form.code.trim();
+        if (!name) { this.error = '请填写专业名称'; return; }
+        this.loading = true;
+        let created = false;
+        try {
+          const data = await ZY.api.post('/api/admin/majors', {
+            items: [{name: name, code: code || null}],
+          });
+          if (!data.created) {
+            this.error = '已存在同名专业「' + name + '」';
+          } else {
+            this.result = '已新增专业「' + name + '」';
+            this.form = {name: '', code: ''};
+            ZY.toast('专业已新增', 'success');
+            created = true;
+          }
+        } catch (e) { this.error = e.message; }
+        finally { this.loading = false; }
+        if (created) window.dispatchEvent(new CustomEvent('admin:majors-changed'));
+      },
+      askDelete(m) {
+        this.error = ''; this.result = '';
+        if (m.course_count > 0) {
+          this.error = '专业「' + m.name + '」下还有 ' + m.course_count
+            + ' 个课程空间，请先在「公共课程空间」删除课程后再删除专业';
+          ZY.toast(this.error, 'error');
+          return;
+        }
+        const extra = (m.user_count || m.post_count)
+          ? '该专业下有 ' + m.user_count + ' 位用户、' + m.post_count
+            + ' 篇帖子；删除后这些用户的专业与帖子的专业标记将置空（内容保留）。'
+          : '该专业下没有课程空间、用户或帖子引用。';
+        this.$dispatch('zy-ask', {
+          title: '删除专业',
+          message: '确认删除专业「' + m.name + '」？' + extra + '此操作不可恢复。',
+          confirmText: '删除专业', danger: true,
+          onConfirm: () => this.deleteMajor(m),
+        });
+      },
+      async deleteMajor(m) {
+        if (this.busyId !== null) return;
+        this.busyId = m.id; this.error = ''; this.result = '';
+        let removed = false;
+        try {
+          await ZY.api.del('/api/admin/majors/' + m.id);
+          this.result = '已删除专业「' + m.name + '」';
+          ZY.toast('专业已删除', 'success');
+          removed = true;
+        } catch (e) {
+          this.error = e.message;
+          ZY.toast(e.message, 'error');
+        } finally { this.busyId = null; }
+        if (removed) window.dispatchEvent(new CustomEvent('admin:majors-changed'));
       },
     };
   }
@@ -168,6 +247,26 @@
           await this.load(this.page);
         } catch (e) { this.error = e.message; }
         finally { this.busyCourse = null; }
+      },
+      askDelete(c) {
+        this.$dispatch('zy-ask', {
+          title: '彻底删除公共课程',
+          message: '确认彻底删除公共课程「' + c.name + '」？将删除课程、章节、公共资料/资源、切块、向量索引与审核任务；课程下社区帖子保留但解除课程关联，AI 问答历史保留但解除关联，已发放贡献分不追回。此操作不可恢复。',
+          confirmText: '彻底删除', danger: true,
+          onConfirm: () => this.deleteCourse(c),
+        });
+      },
+      async deleteCourse(c) {
+        if (this.busyCourse !== null) return;
+        this.busyCourse = c.id; this.error = '';
+        try {
+          await ZY.api.del('/api/admin/courses/' + c.id);
+          ZY.toast('公共课程已彻底删除', 'success');
+          await this.load(this.page);
+        } catch (e) {
+          this.error = e.message;
+          ZY.toast(e.message, 'error');
+        } finally { this.busyCourse = null; }
       },
     };
   }
@@ -539,6 +638,7 @@
   window.adminTabs = adminTabs;
   window.adminOverview = adminOverview;
   window.majorImport = majorImport;
+  window.adminMajors = adminMajors;
   window.adminCourses = adminCourses;
   window.createCourse = createCourse;
   window.adminUsers = adminUsers;

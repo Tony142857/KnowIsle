@@ -193,6 +193,9 @@ document.addEventListener('alpine:init', function () {
   Alpine.data('navDropdown', function (placement) {
     return {
       open: false,
+      closeDelay: 200,
+      _hovering: false,
+      _closeTimer: null,
       _cleanupFloat: null,
       init() {
         var self = this;
@@ -215,14 +218,48 @@ document.addEventListener('alpine:init', function () {
         });
       },
       destroy() {
+        this._cancelClose();
         if (this._cleanupFloat) {
           this._cleanupFloat();
           this._cleanupFloat = null;
         }
       },
-      toggle() { this.open = !this.open; },
-      close() { this.open = false; },
+      _cancelClose() {
+        if (this._closeTimer) {
+          clearTimeout(this._closeTimer);
+          this._closeTimer = null;
+        }
+      },
+      hoverOpen() {
+        this._hovering = true;
+        this._cancelClose();
+        this.open = true;
+      },
+      scheduleClose() {
+        this._hovering = false;
+        var self = this;
+        this._cancelClose();
+        this._closeTimer = setTimeout(function () {
+          self._closeTimer = null;
+          if (!self._hovering) self.open = false;
+        }, this.closeDelay);
+      },
+      toggle() {
+        this._cancelClose();
+        if (this._hovering) {
+          // 鼠标悬停时点击触发器：保持展开，移出整个菜单区域自动收回
+          this.open = true;
+          return;
+        }
+        this.open = !this.open;
+      },
+      close() {
+        this._cancelClose();
+        this._hovering = false;
+        this.open = false;
+      },
       openFocusFirst() {
+        this._cancelClose();
         this.open = true;
         var self = this;
         this.$nextTick(function () {

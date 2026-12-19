@@ -15,6 +15,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.structure.tree_builder import MAX_CHAPTERS_PER_COURSE
 from app.identity.growth import compute_course_scores
 from app.identity.rbac import get_current_user, get_current_user_optional, require_builder
 from app.storage.cache import get_redis
@@ -324,6 +325,16 @@ async def create_chapter(
         parent = await db.get(Chapter, payload.parent_id)
         if parent is None or parent.course_id != course_id:
             raise HTTPException(status_code=422, detail="父章节不存在或不属于本课程")
+    chapter_count = (
+        await db.execute(
+            select(func.count()).select_from(Chapter).where(Chapter.course_id == course_id)
+        )
+    ).scalar_one()
+    if chapter_count >= MAX_CHAPTERS_PER_COURSE:
+        raise HTTPException(
+            status_code=422,
+            detail=f"每个课程最多保留 {MAX_CHAPTERS_PER_COURSE} 个章节",
+        )
     chapter = Chapter(
         course_id=course_id,
         title=payload.title,

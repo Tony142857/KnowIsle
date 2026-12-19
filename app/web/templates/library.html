@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}个人知识库 · 知屿 KnowIsle{% endblock %}
 {% block head %}
-<script src="/static/js/pages/library.js"></script>
+<script src="/static/js/pages/library.js?v=20261219c"></script>
 {% endblock %}
 {% from "_icons.html" import icon %}
 {% from "_illustrations.html" import illo %}
@@ -59,6 +59,8 @@
           class="font-semibold text-danger hover:underline">选择同文件重传</button>
   <button type="button" x-show="docStates[{{ d.id }}] && docStates[{{ d.id }}].poll_error" x-cloak
           @click="resumePolling({{ d.id }})" class="font-medium text-brand hover:underline">继续检查</button>
+  <button type="button" @click="askDeleteDocument({{ d.id }}, {{ d.file_name|tojson|forceescape }}, {{ course_id }})"
+          class="font-semibold text-danger hover:underline">删除资料</button>
   {% if res and res.review_status == 'pending' %}
   <button type="button" @click="retrySubmission({{ d.id }})" :disabled="retryingSubmission === {{ d.id }}"
           class="font-medium text-brand hover:underline">重试预检</button>
@@ -104,6 +106,8 @@
         {{ icon('upload', 'h-3.5 w-3.5') }}
         <span>上传资料</span>
       </button>
+      <button type="button" @click="askDeleteCourse({{ c.id }}, {{ c.name|tojson|forceescape }}, {{ item.documents|length }})"
+              class="btn btn-ghost btn-sm text-danger">删除课程</button>
     </div>
   </div>
 
@@ -171,6 +175,8 @@
           <button type="button" x-show="d.status === 'failed'" x-cloak @click="prepareReupload({{ c.id }}, d.id)"
                   class="font-semibold text-danger hover:underline">选择同文件重传</button>
           <button type="button" x-show="d.poll_error" x-cloak @click="resumePolling(d.id)" class="font-medium text-brand hover:underline">继续检查</button>
+          <button type="button" @click="askDeleteDocument(d.id, d.file_name, {{ c.id }})"
+                  class="font-semibold text-danger hover:underline">删除资料</button>
         </div>
         <p x-show="d.status === 'failed'" x-cloak role="alert" class="status-danger text-xs"
            x-text="d.parse_error || '解析失败，请选择同文件重传'"></p>
@@ -218,6 +224,10 @@
     <button type="button" @click="showCourseForm = !showCourseForm; showSemesterForm = false" class="btn btn-primary btn-sm">
       {{ icon('plus', 'h-4 w-4') }}
       <span>新建课程</span>
+    </button>
+    <button type="button" id="clear-library-btn" @click="askClearLibrary()" class="btn btn-ghost btn-sm text-danger">
+      {{ icon('trash', 'h-4 w-4') }}
+      <span>清空个人知识库</span>
     </button>
   {% endcall %}
 
@@ -279,6 +289,8 @@
     <h2 class="mb-3 flex items-center gap-2 text-lg font-bold text-primary">
       <span>{{ group.semester.name }}</span>
       <span class="badge badge-slate num" data-course-count="{{ group.semester.id }}">{{ group.courses|length }} 门课程</span>
+      <button type="button" @click="askDeleteSemester({{ group.semester.id }}, {{ group.semester.name|tojson|forceescape }})"
+              class="ml-auto text-xs font-semibold text-danger hover:underline">删除学期</button>
     </h2>
     <div class="grid items-start gap-4 md:grid-cols-2" id="course-grid-{{ group.semester.id }}">
       {% for item in group.courses %}{{ course_card(item, resource_map) }}{% endfor %}
@@ -336,6 +348,7 @@
         <a data-slot="review" href="#" class="btn btn-ghost btn-sm">复习工具</a>
         <button type="button" data-slot="chapter-toggle" class="btn btn-ghost btn-sm">添加章节</button>
         <button type="button" data-slot="upload-toggle" class="btn btn-primary btn-sm">上传资料</button>
+        <button type="button" data-slot="course-delete" class="btn btn-ghost btn-sm text-danger">删除课程</button>
       </div>
     </div>
     <div data-slot="chapter-list" class="mt-3 flex flex-wrap items-center gap-1.5"></div>
@@ -366,6 +379,7 @@
           <button type="button" x-show="submitted[d.id]" @click="retrySubmission(d.id)" class="font-medium text-brand hover:underline">重试预检</button>
           <button type="button" data-slot="reupload" x-show="d.status === 'failed'" class="font-semibold text-danger hover:underline">选择同文件重传</button>
           <button type="button" x-show="d.poll_error" @click="resumePolling(d.id)" class="font-medium text-brand hover:underline">继续检查</button>
+          <button type="button" data-slot="pending-delete" class="font-semibold text-danger hover:underline">删除资料</button>
         </div>
         <p x-show="d.status === 'failed'" x-text="d.parse_error || '解析失败，请选择同文件重传'" role="alert" class="status-danger text-xs"></p>
         <p x-show="d.poll_error" x-text="d.poll_error" role="alert" class="text-xs text-warning"></p>

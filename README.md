@@ -8,6 +8,12 @@
 
 ## 当前状态
 
+**体验优化补丁（2026-12-19，零数据库迁移）**：个人知识库支持本人删除资料 / 课程 / 学期，以及页面顶部「清空个人知识库」一键删除全部本人学期、课程、资料与索引（所有登录角色可用；仅限个人知识库，已上架公共库的副本保留，审核中的投稿随清空撤回）；PPT 课件按「一个课件一个章」组织、每课程章节上限 10；复习工具章节选择上限由 50 降为 10。历史章节可用 `scripts/normalize_personal_chapters.py` 重建。页面脚本改为版本化 URL 且页面/静态资源 `Cache-Control: no-cache`，避免升级后浏览器继续执行旧 JS。
+
+**公共课程删除（2026-12-19）**：管理员后台「空间管理 → 公共课程空间」及管理员查看公共课程详情页新增「彻底删除」入口（`DELETE /api/admin/courses/{course_id}`）。删除课程与教学资料/资源/索引；课程下帖子与 AI 问答历史保留并解除课程关联；不追回已发放贡献分；不影响任何人的个人知识库。
+
+**专业管理（2026-12-19）**：管理后台「空间管理」新增「专业管理」面板（`GET /api/admin/majors`、`DELETE /api/admin/majors/{major_id}`），可新增/删除专业并查看课程空间、用户、帖子引用计数；仍有课程空间的专业需先删除课程。删除专业会解除用户与帖子的专业标记并保留内容。课程空间页管理员可见「管理专业」入口；`/majors` 页面专业卡片由专业数据直接驱动。
+
 **v1.6 结项展示终极美学版（「温润极光玻璃风」、4 层克制指针特效与全栈实跑封板）**（2026-12-18，feature 分支，实施蓝图见 [docs/v1.6开发与优化计划.md](docs/v1.6开发与优化计划.md)）：
 - **温润极光玻璃视觉体系与新品牌标识**：采用「方案 C · 温润极光玻璃风（晨屿·柔光玻璃 light 默认 × 夜屿·深海极光玻璃 dark）」，清理点阵噪点与重外框套娃（页面层级 ≤ 2 层）；确立「叠影琉璃书屿」全新 SVG 品牌 Logo（`favicon.svg` + `client/assets/icon.ico` + 8 款琉璃岛屿头像 `island-[1-8].svg`）；全站 83 枚 UI 图标经 Lucide 官方矢量包统一为 `1.75px` 细线体系并重塑极简玻璃微章空态。
 - **全本地化构建、4 层指针特效与平滑滚动**：Docker 多阶段（`node:22-alpine` + `esbuild` + `postcss`）产出双静态产物——`app/web/static/dist/app.css`（85,653 字节，SHA-256 `032de8a5f754dc083b0fa03b3fa61aef544e71906eca6c368c6df2269db03e0e`）与 `app/web/static/dist/fx.min.js`（37,340 字节，SHA-256 `7068406977e0eed6aa5acce58be9d74fedd56499e18778e1c8f1494b7240c26e`）；按需加载并锁仓 8 大前端库（GSAP 3.12.7 + ScrollTrigger + Flip、Lenis 1.1.20、Floating UI 1.6.13、canvas-confetti 1.9.3、KaTeX 0.16.47、Outfit 5.2.5 + Plus Jakarta Sans + JetBrains Mono）；桌面端落地 L1 极光流体阻尼画布 `#zy-aurora-canvas` + L2 玻璃高光边界折射 + L3 控件微磁吸 `±4px` + L4 展台轻 3D 倾角 `±2.2°`，严格配合 `prefers-reduced-motion` 跳过重脚本与 `data-lenis-prevent` 内部滚动隔离。
