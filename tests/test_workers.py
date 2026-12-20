@@ -81,7 +81,7 @@ def _patch_parse_pipeline(monkeypatch, session, blocks=None, chunks=None):
     monkeypatch.setattr(parse_worker, "SessionLocal", session_local(session))
     monkeypatch.setattr(parse_worker, "object_store", store)
     monkeypatch.setattr(parse_worker, "parse_by_file_type",
-                        lambda _ft, _data: blocks if blocks is not None else [{"b": 1}])
+                        lambda _ft, _data, _file_name=None: blocks if blocks is not None else [{"b": 1}])
     monkeypatch.setattr(parse_worker, "tree_builder",
                         SimpleNamespace(build_tree=async_value({1: 10})))
     monkeypatch.setattr(parse_worker, "semantic_splitter",

@@ -367,17 +367,24 @@ def test_v16_aurora_showcase_and_course_flip():
         context = browser.new_context(viewport={"width": 1440, "height": 960})
         page = context.new_page()
 
-        # 1. Aurora canvas 挂载 + 主题切换与 zhiyu:theme 持久化
+        # 1. 暖色手册插画加载、外观预览取消与账号主题持久化
         page.goto(BASE + "/", wait_until="networkidle")
-        page.wait_for_function(
-            "() => { const c = document.getElementById('zy-aurora-canvas');"
-            " return c && c.width > 0 && c.height > 0; }",
-            timeout=10000,
-        )
+        cover = page.locator("#hero-stage img")
+        expect(cover).to_be_visible()
+        assert cover.evaluate("img => img.complete && img.naturalWidth > 0")
+        original = page.locator("html").get_attribute("data-tone")
+        page.locator("nav [data-appearance-open]").first.click()
+        dialog = page.locator("#appearance")
+        expect(dialog).to_be_visible()
+        expect(dialog.locator('[name="tone"]')).to_have_count(5)
+        dialog.get_by_label("薄荷绿").check()
+        expect(page.locator("html")).to_have_attribute("data-tone", "mint")
+        dialog.get_by_role("button", name="取消", exact=True).click()
+        expect(page.locator("html")).to_have_attribute("data-tone", original)
         set_theme(page, "light")
         page.locator(".theme-toggle:visible").first.click()
         assert page.evaluate("document.documentElement.dataset.theme") == "dark"
-        assert page.evaluate("localStorage.getItem('zhiyu:theme')") == "dark"
+        assert page.evaluate("window.ZYJournal.read().mode") == "dark"
         page.reload(wait_until="networkidle")
         assert page.evaluate("document.documentElement.dataset.theme") == "dark"
         page.locator(".theme-toggle:visible").first.click()

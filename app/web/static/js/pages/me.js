@@ -7,6 +7,8 @@
 (function () {
   'use strict';
 
+  var CHART_FONT = 'Manrope, "Noto Sans SC", sans-serif';
+
   var AVATAR_OPTIONS = [
     '/static/avatars/island-1.svg',
     '/static/avatars/island-2.svg',
@@ -351,6 +353,7 @@
         var barEnd = isDark ? '#34d399' : '#10b981';
 
         growthChartInstance.setOption({
+          textStyle: {fontFamily: CHART_FONT, color: labelColor, fontSize: 12},
           tooltip: {
             trigger: 'axis',
             axisPointer: {
@@ -360,7 +363,7 @@
             backgroundColor: isDark ? 'rgba(13, 30, 38, 0.88)' : 'rgba(255, 255, 255, 0.90)',
             borderColor: isDark ? 'rgba(148, 194, 182, 0.24)' : 'rgba(15, 36, 48, 0.10)',
             borderWidth: 1,
-            textStyle: {color: isDark ? '#f1f5f9' : '#0f2430', fontSize: 12},
+            textStyle: {fontFamily: CHART_FONT, color: isDark ? '#f1f5f9' : '#0f2430', fontSize: 12},
             extraCssText: 'backdrop-filter: blur(12px); border-radius: 12px; box-shadow: 0 10px 28px -8px rgba(15, 36, 48, 0.18);',
           },
           grid: {left: 112, right: 24, top: 14, bottom: 20},

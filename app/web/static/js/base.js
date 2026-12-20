@@ -19,8 +19,8 @@
     });
     if (ZY.motion.reveal) ZY.motion.reveal();
     if (ZY.motion.countUp) ZY.motion.countUp();
-    if (ZY.motion.bindSpotlight) ZY.motion.bindSpotlight();
-    if (ZY.motion.initFx) ZY.motion.initFx();
+    // 保留下拉菜单的边界定位，不启动极光画布、跟随光标或全局平滑滚动。
+    if (ZY.motion.loadFx) ZY.motion.loadFx();
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initMotion);

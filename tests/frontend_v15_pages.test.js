@@ -288,21 +288,21 @@ test('library_chat prefills ?q=, loads history replay, links inline [chunk_id] p
   assert.equal(page.messages.length, 0);
 });
 
-test('library_review grades interactive single-choice quiz, computes accuracy and enforces 50-chapter limit', async () => {
+test('library_review grades interactive single-choice quiz, computes accuracy and enforces 10-chapter limit', async () => {
   const env = makePageContext('/library/review');
   runScript('library_review.js', env.ctx);
   const page = env.ctx.reviewPage(null);
 
-  page.chapters = Array.from({length: 55}, (_, idx) => ({id: idx + 1, label: 'Ch ' + (idx + 1)}));
+  page.chapters = Array.from({length: 12}, (_, idx) => ({id: idx + 1, label: 'Ch ' + (idx + 1)}));
   page.selectAll();
-  assert.equal(page.selectedChapters.length, 50);
-  assert.match(page.selectionError, /前 50 个/);
+  assert.equal(page.selectedChapters.length, 10);
+  assert.match(page.selectionError, /前 10 个/);
 
   page.clearChapters();
-  for (let id = 1; id <= 50; id++) page.toggleChapter(id);
-  page.toggleChapter(51);
-  assert.equal(page.selectedChapters.length, 50);
-  assert.match(page.selectionError, /最多选择 50 个/);
+  for (let id = 1; id <= 10; id++) page.toggleChapter(id);
+  page.toggleChapter(11);
+  assert.equal(page.selectedChapters.length, 10);
+  assert.match(page.selectionError, /最多选择 10 个/);
 
   page.quizChapterId = '1';
   page.courseKey = 'personal:5';

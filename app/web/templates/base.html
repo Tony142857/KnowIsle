@@ -10,7 +10,7 @@
   {% from "_brand.html" import brand_lockup %}
   {% from "_icons.html" import icon %}
   <script src="/static/js/theme-init.js"></script>
-  <link rel="stylesheet" href="/static/dist/app.css">
+  <link rel="stylesheet" href="/static/dist/app.css?v=20261220type2">
   {% if needs_markdown|default(false) %}
   <link rel="stylesheet" href="/static/vendor/katex/katex.min.css">
   {% endif %}
@@ -18,7 +18,7 @@
   <script defer src="/static/js/api.js"></script>
   <script defer src="/static/js/render.js"></script>
   <script defer src="/static/js/motion.js"></script>
-  <script defer src="/static/js/components.js"></script>
+  <script defer src="/static/js/components.js?v=20261219i"></script>
   <script defer src="/static/js/command-palette.js"></script>
   {% if needs_markdown|default(false) %}
   <script defer src="/static/vendor/katex/katex.min.js"></script>
@@ -27,15 +27,21 @@
   <script defer src="/static/vendor/highlight-11.9.0.min.js"></script>
   <script defer src="/static/js/markdown.js"></script>
   {% endif %}
+  <script defer src="/static/js/appearance.js"></script>
   <script defer src="/static/js/base.js"></script>
   <script defer src="/static/vendor/alpine-3.14.1.min.js"></script>
   {% block head %}{% endblock %}
 </head>
-<body class="min-h-screen bg-surface-page text-primary flex flex-col">
-  <canvas id="zy-aurora-canvas" class="aurora-canvas pointer-events-none" aria-hidden="true"></canvas>
+<body class="journal {% if login_page %}login-page {% endif %}min-h-screen bg-surface-page text-primary flex flex-col">
+
   <a href="#main-content" class="skip-link">跳到正文</a>
 
-  {# ===== 单行 64px 悬浮极光玻璃顶栏（v1.6） ===== #}
+  {% if login_page %}
+  <header class="login-top"><nav aria-label="登录页导航">
+    <a href="/" aria-label="知屿首页">{{ brand_lockup() }}</a>
+    <a href="/" class="journal-link">{{ icon('arrow-left', 'w-4 h-4') }}返回首页</a>
+  </nav></header>
+  {% else %}
   <header class="nav-shell glass-nav" x-data="mobileNav()" @keydown.escape.window="close()">
     <nav class="page-shell h-16 px-4 sm:px-6 lg:px-8 flex items-center gap-3 lg:gap-5" aria-label="主导航">
       <a href="/" data-magnetic class="shrink-0" aria-label="知屿首页">{{ brand_lockup() }}</a>
@@ -48,7 +54,8 @@
       {% set square_active = active in ('discuss', 'experience', 'bounty') %}
       {% set work_active = active in ('review', 'admin', 'admin_review') %}
 
-      <div class="hidden lg:flex items-center gap-1 whitespace-nowrap">
+      <div class="journal-nav hidden lg:flex items-center gap-1 whitespace-nowrap">
+        <a href="/" class="nav-pill {{ 'nav-pill-active' if journal_home }}" aria-current="{{ 'page' if journal_home else 'false' }}">今日概览</a>
         <a href="/majors" aria-current="{{ 'page' if active == 'majors' else 'false' }}"
            class="nav-pill {{ 'nav-pill-active' if active == 'majors' }}">课程空间</a>
         <a href="/library" aria-current="{{ 'page' if active == 'library' else 'false' }}"
@@ -57,7 +64,7 @@
            class="nav-pill {{ 'nav-pill-active' if active == 'qa' }}">知屿问答</a>
 
         {# 社区广场下拉菜单（Floating UI 边界定位兜底） #}
-        <div class="relative" x-data="navDropdown('bottom-start')" @mouseenter="open = true" @mouseleave="open = false"
+        <div class="relative" x-data="navDropdown('bottom-start')" @mouseenter="hoverOpen()" @mouseleave="scheduleClose()"
              @click.outside="close()" @keydown.escape.stop="close()">
           <button type="button" x-ref="trigger" @click="toggle()" @keydown.arrow-down.prevent="openFocusFirst()"
                   :aria-expanded="open" aria-haspopup="true"
@@ -77,7 +84,7 @@
            class="nav-pill {{ 'nav-pill-active' if active == 'review_tools' }}">复习工具</a>
 
         {% if user and user.role in ('reviewer', 'admin') %}
-        <div class="relative" x-data="navDropdown('bottom-start')" @mouseenter="open = true" @mouseleave="open = false"
+        <div class="relative" x-data="navDropdown('bottom-start')" @mouseenter="hoverOpen()" @mouseleave="scheduleClose()"
              @click.outside="close()" @keydown.escape.stop="close()">
           <button type="button" x-ref="trigger" @click="toggle()" @keydown.arrow-down.prevent="openFocusFirst()"
                   :aria-expanded="open" aria-haspopup="true"
@@ -113,6 +120,9 @@
           {{ icon('search', 'h-5 w-5') }}
         </button>
 
+        <button type="button" class="icon-button" data-appearance-open aria-label="外观设置" title="外观设置" aria-haspopup="dialog">
+          {{ icon('sliders', 'h-5 w-5') }}
+        </button>
         <button type="button" data-magnetic x-data="themeSwitcher()" @click="toggle()"
                 :aria-pressed="theme === 'dark'"
                 :aria-label="theme === 'dark' ? '切换为浅色主题' : '切换为深色主题'"
@@ -163,6 +173,9 @@
               <a href="/me" @click="close()" class="nav-dropdown-item">
                 {{ icon('user', 'h-4 w-4') }}<span>个人中心</span>
               </a>
+              <button type="button" @click="close()" class="nav-dropdown-item" data-appearance-open aria-haspopup="dialog">
+                {{ icon('sliders', 'h-4 w-4') }}<span>外观设置</span>
+              </button>
               <a href="/me#score-logs" @click="close()" class="nav-dropdown-item">
                 {{ icon('award', 'h-4 w-4 text-accent-text') }}<span>积分明细</span>
               </a>
@@ -253,20 +266,20 @@
     </div>
   </header>
 
-  <div id="flash" class="page-shell w-full mx-auto px-4 mt-4 empty:mt-0 sm:px-6 lg:px-8">
-    {% block flash %}{% endblock %}
-  </div>
+  {% endif %}
+  <div id="flash" class="page-shell w-full mx-auto px-4 mt-4 empty:mt-0 sm:px-6 lg:px-8">{% block flash %}{% endblock %}</div>
 
   <main id="main-content" tabindex="-1" class="page-shell w-full flex-1 mx-auto px-4 py-8 sm:px-6 lg:px-8">
     {% block content %}{% endblock %}
   </main>
 
+  {% if not login_page %}
   <footer class="footer-shell">
     <div class="footer-glow-bar" aria-hidden="true"></div>
     <div class="page-shell mx-auto px-4 py-9 grid grid-cols-1 gap-8 text-sm sm:px-6 sm:grid-cols-3 lg:px-8">
       <div>
         <a href="/" aria-label="知屿首页">{{ brand_lockup(compact=true) }}</a>
-        <p class="mt-3 text-xs leading-6 text-muted">
+        <p class="journal-motto mt-3 text-xs leading-6 text-muted">
           每门课程是一座知识岛屿，每位学生是岛屿的建设者。<br>
           学习通管理“教”，知屿沉淀“学”。
         </p>
@@ -294,6 +307,7 @@
       知屿 KnowIsle · 学生社区驱动的结构化 AI 课程知识社区
     </div>
   </footer>
+  {% endif %}
 
   {# ===== Raycast 级玻璃 ⌘K 全局命令面板 ===== #}
   <div x-data="commandPalette()" @zy-cmd-open.window="openPalette()">
@@ -389,6 +403,46 @@
     </div>
   </div>
 
+  {% if not login_page %}
+  <dialog id="appearance" aria-labelledby="appearance-title" data-lenis-prevent>
+    <form id="appearance-form">
+      <header>
+        <h2 id="appearance-title">{{ icon('sliders','w-5 h-5') }}外观设置</h2>
+        <button type="button" class="icon-button" data-dismiss aria-label="关闭并取消更改">{{ icon('x','w-5 h-5') }}</button>
+      </header>
+      <fieldset>
+        <legend>主题色</legend>
+        <output id="tone-name" for="tone-honey tone-mint tone-sky tone-lilac tone-peach"></output>
+        <div class="journal-tones">
+        {% for key,label in [('honey','蜂蜜黄'),('mint','薄荷绿'),('sky','晴空蓝'),('lilac','丁香紫'),('peach','杏桃粉')] %}
+          <label data-tone="{{ key }}" title="{{ label }}">
+            <input type="radio" name="tone" id="tone-{{ key }}" value="{{ key }}" aria-label="{{ label }}">
+            <span>{{ icon('check','w-4 h-4') }}</span>
+          </label>
+        {% endfor %}
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>显示模式</legend>
+        <div class="journal-modes">
+        {% for key,label,glyph in [('light','浅色','sun'),('dark','深色','moon'),('system','跟随系统','layout-list')] %}
+          <label><input type="radio" name="mode" value="{{ key }}"><span>{{ icon(glyph,'w-4 h-4') }}{{ label }}</span></label>
+        {% endfor %}
+        </div>
+      </fieldset>
+      <label class="journal-compact">
+        <span>紧凑间距<small>缩小卡片与列表的间距</small></span>
+        <input name="compact" type="checkbox" role="switch" aria-label="紧凑间距">
+      </label>
+      <div class="appearance-actions">
+        <button type="button" data-defaults class="journal-link">{{ icon('refresh','w-4 h-4') }}恢复默认</button>
+        <small>保存在当前浏览器</small>
+        <button type="button" data-dismiss class="btn btn-secondary">取消</button>
+        <button type="submit" class="btn btn-primary">保存外观</button>
+      </div>
+    </form>
+  </dialog>
+  {% endif %}
   <div id="zy-toasts" role="region" aria-label="操作提示" class="pointer-events-none fixed right-4 top-20 z-[60] flex max-w-[calc(100vw-2rem)] flex-col items-end gap-2"></div>
 </body>
 </html>

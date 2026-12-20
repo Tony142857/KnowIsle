@@ -8,6 +8,12 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.library_cleanup import (
+    delete_all_personal_library,
+    delete_personal_course,
+    delete_personal_semester,
+)
+from app.core.structure.tree_builder import MAX_CHAPTERS_PER_COURSE
 from app.identity.rbac import get_current_user
 from app.storage.db import get_db
 from app.storage.models import (
@@ -291,6 +297,16 @@ async def create_personal_chapter(
         parent = await db.get(Chapter, payload.parent_id)
         if parent is None or parent.course_id != course_id:
             raise HTTPException(status_code=422, detail="父章节不存在或不属于本课程")
+    chapter_count = (
+        await db.execute(
+            select(func.count()).select_from(Chapter).where(Chapter.course_id == course_id)
+        )
+    ).scalar_one()
+    if chapter_count >= MAX_CHAPTERS_PER_COURSE:
+        raise HTTPException(
+            status_code=422,
+            detail=f"每个知识库最多保留 {MAX_CHAPTERS_PER_COURSE} 个章节，请先删除不需要的资料或新建课程",
+        )
     chapter = Chapter(
         course_id=course_id,
         title=payload.title,
@@ -301,3 +317,33 @@ async def create_personal_chapter(
     await db.commit()
     return {"id": chapter.id, "title": chapter.title,
             "parent_id": chapter.parent_id, "order_idx": chapter.order_idx}
+
+
+@router.delete("/courses/{course_id}")
+async def delete_course(
+    course_id: int,
+    user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+):
+    """删除本人个人库课程（级联资料、章节与索引；公共库已上架副本保留）。"""
+    return await delete_personal_course(db, user, course_id)
+
+
+@router.delete("/semesters/{semester_id}")
+async def delete_semester(
+    semester_id: int,
+    user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+):
+    """删除本人学期：学期内课程解除分组并保留。"""
+    return await delete_personal_semester(db, user, semester_id)
+
+
+@router.delete("", include_in_schema=False)
+@router.delete("/")
+async def clear_library(
+    user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+):
+    """清空当前用户的整个个人知识库（全部学期、课程、资料、章节与索引）。"""
+    return await delete_all_personal_library(db, user)

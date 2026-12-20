@@ -100,6 +100,16 @@
   z-index: 50;
 }
 
+/* 透明悬停桥：覆盖触发器与面板之间的 0.5rem 间隙，鼠标移入菜单途中不会触发 mouseleave。 */
+.nav-dropdown-panel::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -0.5rem;
+  height: 0.5rem;
+}
+
 .nav-dropdown-item {
   display: flex;
   align-items: center;
@@ -1003,7 +1013,7 @@
   border-radius: 0.875rem;
   border: 1px solid var(--border-default);
   background: var(--surface-inset);
-  font-family: Georgia, "Times New Roman", serif;
+  font-family: var(--font-family-display);
   color: var(--text-primary);
   font-size: 0.95rem;
   overflow-x: auto;

@@ -41,7 +41,7 @@ _QUIZ_RETRY_HINT = "上次输出不是合法 JSON，请仅输出符合上述格�
 
 class OutlineRequest(BaseModel):
     course_id: int
-    chapter_ids: list[int] | None = Field(default=None, max_length=50)  # 缺省全课程
+    chapter_ids: list[int] | None = Field(default=None, max_length=10)  # 缺省全课程
 
 
 class QuizRequest(BaseModel):

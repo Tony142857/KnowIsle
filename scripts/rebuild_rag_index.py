@@ -281,7 +281,9 @@ async def rebuild(backup_path: Path) -> None:
             embedding = get_embedding()
             await session.execute(delete(Chunk))
             for index, doc in enumerate(documents, start=1):
-                blocks = parse_by_file_type(doc.file_type, await object_store.get_object(doc.storage_key))
+                blocks = parse_by_file_type(
+                    doc.file_type, await object_store.get_object(doc.storage_key), doc.file_name
+                )
                 chapter_ids = await tree_builder.build_tree(session, blocks, doc.course_id)
                 chunks = split_blocks(blocks, doc.id, doc.scope, chapter_ids)
                 if not chunks:

@@ -12,6 +12,7 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.library_cleanup import delete_personal_document
 from app.core.platform_config import get_config
 from app.identity.penalty import check_action_cooldown
 from app.identity.rbac import get_current_user
@@ -385,3 +386,13 @@ async def retry_submission(
         "precheck_queued": True,
         "queued": True,
     }
+
+
+@router.delete("/{document_id}")
+async def delete_document(
+    document_id: int,
+    user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+):
+    """删除本人个人库资料：同步清理切块、向量与空章节（公共库副本保留）。"""
+    return await delete_personal_document(db, user, document_id)
