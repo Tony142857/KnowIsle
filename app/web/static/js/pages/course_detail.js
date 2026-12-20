@@ -354,7 +354,39 @@
     };
   }
 
+  function courseAdminDelete(courseId, courseName) {
+    return {
+      loading: false,
+      error: '',
+      ask() {
+        this.$dispatch('zy-ask', {
+          title: '彻底删除公共课程',
+          message: '确认彻底删除公共课程「' + courseName + '」？将删除课程、章节、公共资料/资源、切块、向量索引与审核任务；课程下社区帖子保留但解除课程关联，AI 问答历史保留但解除关联，已发放贡献分不追回。此操作不可恢复。',
+          confirmText: '彻底删除',
+          danger: true,
+          onConfirm: () => this.remove(),
+        });
+      },
+      async remove() {
+        if (this.loading) return;
+        this.loading = true;
+        this.error = '';
+        try {
+          await ZY.api.del('/api/admin/courses/' + courseId);
+          ZY.toast('公共课程已彻底删除', 'success');
+          window.location.href = '/admin?tab=space';
+        } catch (e) {
+          this.error = e.message;
+          ZY.toast(e.message, 'error');
+        } finally {
+          this.loading = false;
+        }
+      },
+    };
+  }
+
   window.courseFollow = courseFollow;
   window.courseTabs = courseTabs;
   window.chapterAdder = chapterAdder;
+  window.courseAdminDelete = courseAdminDelete;
 })();

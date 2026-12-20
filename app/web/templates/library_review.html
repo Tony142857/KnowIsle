@@ -2,7 +2,7 @@
 {% set needs_markdown = true %}
 {% block title %}复习工具 · 知屿 KnowIsle{% endblock %}
 {% block head %}
-<script src="/static/js/pages/library_review.js"></script>
+<script src="/static/js/pages/library_review.js?v=20261219c"></script>
 {% endblock %}
 {% from "_icons.html" import icon %}
 {% from "_page_header.html" import page_header %}
@@ -50,12 +50,12 @@
     <div x-show="courseKey" x-cloak class="mt-4">
       <div class="glass-divider mb-4"></div>
       <div class="flex flex-wrap items-center gap-2.5">
-        <p class="text-xs font-semibold text-secondary">章节范围（不选默认全课程，至多 50 个）</p>
+        <p class="text-xs font-semibold text-secondary">章节范围（不选默认全课程，至多 10 个）</p>
         <button type="button" @click="selectAll()" :disabled="chaptersLoading || !chapters.length"
-                class="text-xs font-semibold text-brand hover:underline disabled:opacity-40">全选（至多 50）</button>
+                class="text-xs font-semibold text-brand hover:underline disabled:opacity-40">全选（至多 10）</button>
         <button type="button" @click="clearChapters()" :disabled="!selectedChapters.length"
                 class="text-xs font-semibold text-brand hover:underline disabled:opacity-40">清空</button>
-        <span class="badge badge-slate num" x-text="'已选 ' + selectedChapters.length + '/50'">已选 0/50</span>
+        <span class="badge badge-slate num" x-text="'已选 ' + selectedChapters.length + '/10'">已选 0/10</span>
       </div>
 
       <p x-show="selectionError" x-text="selectionError" x-cloak role="alert" class="mt-2 text-xs text-warning"></p>

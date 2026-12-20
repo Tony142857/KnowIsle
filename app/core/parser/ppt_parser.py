@@ -47,8 +47,9 @@ class PptParser(BaseParser):
                         body_lines.append(line)
             if title is None and body_lines:
                 title, body_lines = body_lines[0], body_lines[1:]
-            if slide.has_notes_slide:
-                notes = slide.notes_slide.notes_text_frame.text.strip()
+            notes_frame = slide.notes_slide.notes_text_frame if slide.has_notes_slide else None
+            if notes_frame is not None:
+                notes = notes_frame.text.strip()
                 if notes:
                     body_lines.append(f"备注：{notes}")
             if title is None and not body_lines:

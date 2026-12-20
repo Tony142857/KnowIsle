@@ -10,7 +10,7 @@
   {% from "_brand.html" import brand_lockup %}
   {% from "_icons.html" import icon %}
   <script src="/static/js/theme-init.js"></script>
-  <link rel="stylesheet" href="/static/dist/app.css">
+  <link rel="stylesheet" href="/static/dist/app.css?v=20261219d">
   {% if needs_markdown|default(false) %}
   <link rel="stylesheet" href="/static/vendor/katex/katex.min.css">
   {% endif %}
@@ -18,7 +18,7 @@
   <script defer src="/static/js/api.js"></script>
   <script defer src="/static/js/render.js"></script>
   <script defer src="/static/js/motion.js"></script>
-  <script defer src="/static/js/components.js"></script>
+  <script defer src="/static/js/components.js?v=20261219i"></script>
   <script defer src="/static/js/command-palette.js"></script>
   {% if needs_markdown|default(false) %}
   <script defer src="/static/vendor/katex/katex.min.js"></script>
@@ -64,7 +64,7 @@
            class="nav-pill {{ 'nav-pill-active' if active == 'qa' }}">知屿问答</a>
 
         {# 社区广场下拉菜单（Floating UI 边界定位兜底） #}
-        <div class="relative" x-data="navDropdown('bottom-start')" @mouseenter="open = true" @mouseleave="open = false"
+        <div class="relative" x-data="navDropdown('bottom-start')" @mouseenter="hoverOpen()" @mouseleave="scheduleClose()"
              @click.outside="close()" @keydown.escape.stop="close()">
           <button type="button" x-ref="trigger" @click="toggle()" @keydown.arrow-down.prevent="openFocusFirst()"
                   :aria-expanded="open" aria-haspopup="true"
@@ -84,7 +84,7 @@
            class="nav-pill {{ 'nav-pill-active' if active == 'review_tools' }}">复习工具</a>
 
         {% if user and user.role in ('reviewer', 'admin') %}
-        <div class="relative" x-data="navDropdown('bottom-start')" @mouseenter="open = true" @mouseleave="open = false"
+        <div class="relative" x-data="navDropdown('bottom-start')" @mouseenter="hoverOpen()" @mouseleave="scheduleClose()"
              @click.outside="close()" @keydown.escape.stop="close()">
           <button type="button" x-ref="trigger" @click="toggle()" @keydown.arrow-down.prevent="openFocusFirst()"
                   :aria-expanded="open" aria-haspopup="true"

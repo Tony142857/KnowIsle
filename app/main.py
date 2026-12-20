@@ -46,6 +46,16 @@ def create_app() -> FastAPI:
     settings = get_settings()
     app = FastAPI(title=f"{settings.site_name} KnowIsle", lifespan=lifespan)
 
+    @app.middleware("http")
+    async def revalidate_assets_and_pages(request: Request, call_next):
+        """页面与静态资源每次重新验证：避免升级后浏览器继续执行旧版 JS（按钮无响应）。"""
+        response = await call_next(request)
+        content_type = response.headers.get("content-type", "")
+        if request.url.path.startswith("/static/") or "text/html" in content_type:
+            if "cache-control" not in response.headers:
+                response.headers["Cache-Control"] = "no-cache"
+        return response
+
     app.mount("/static", StaticFiles(directory=BASE_DIR / "web" / "static"), name="static")
 
     @app.get("/healthz", include_in_schema=False)

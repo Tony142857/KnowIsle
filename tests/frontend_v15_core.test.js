@@ -86,7 +86,7 @@ test('theme-init sets light by default, restores dark, and ignores invalid value
   assert.equal(runWith('sepia'), 'light');
 });
 
-test('components registers theme control, themeSwitcher, and navDropdown cleanly', () => {
+test('components registers theme control, themeSwitcher, and navDropdown cleanly', async () => {
   const components = {};
   const dispatched = [];
   const docEl = {
@@ -132,6 +132,35 @@ test('components registers theme control, themeSwitcher, and navDropdown cleanly
   dropdown.openFocusFirst();
   assert.equal(dropdown.open, true);
   assert.equal(focused, true);
+  dropdown.close();
+  assert.equal(dropdown.open, false);
+
+  // 鼠标移出后不立即关闭：延迟期间仍可移入菜单；返回触发器则取消关闭。
+  dropdown.closeDelay = 25;
+  dropdown.hoverOpen();
+  assert.equal(dropdown.open, true);
+  dropdown.scheduleClose();
+  assert.equal(dropdown.open, true);
+  dropdown.hoverOpen();
+  await new Promise(resolve => setTimeout(resolve, 45));
+  assert.equal(dropdown.open, true);
+  dropdown.scheduleClose();
+  await new Promise(resolve => setTimeout(resolve, 55));
+  assert.equal(dropdown.open, false);
+
+  // 悬停展开后点击触发器保持展开；移出整个菜单区域后仍会自动收回（不永久固定）。
+  dropdown.hoverOpen();
+  dropdown.toggle();
+  assert.equal(dropdown.open, true);
+  dropdown.scheduleClose();
+  await new Promise(resolve => setTimeout(resolve, 45));
+  assert.equal(dropdown.open, false);
+
+  // 非悬停状态（键盘/点击）下触发器仍可正常开关。
+  dropdown.toggle();
+  assert.equal(dropdown.open, true);
+  dropdown.toggle();
+  assert.equal(dropdown.open, false);
   dropdown.close();
   assert.equal(dropdown.open, false);
 });

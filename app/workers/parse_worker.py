@@ -46,7 +46,7 @@ def public_parse_error(exc: Exception) -> str:
 async def _run_pipeline(session: AsyncSession, doc: Document) -> list:
     doc.parse_error = None
     data = await object_store.get_object(doc.storage_key)
-    blocks = parse_by_file_type(doc.file_type, data)
+    blocks = parse_by_file_type(doc.file_type, data, doc.file_name)
     if not blocks:
         raise ValueError(f"文档解析结果为空: document_id={doc.id}")
 

@@ -36,6 +36,19 @@ def test_global_accessibility_and_report_contract():
     assert "'/login?next='" in api
 
 
+def test_nav_dropdown_hover_grace_and_gap_bridge_contract():
+    base = _read(TEMPLATES / "base.html")
+    components = _read(JS / "components.js")
+    css = _read(ROOT / "frontend/src/styles/components.css")
+    assert base.count('@mouseenter="hoverOpen()" @mouseleave="scheduleClose()"') == 2
+    assert "closeDelay: 200" in components
+    assert "this._closeTimer = setTimeout" in components
+    assert "self._hovering" in components
+    assert "this.pinned" not in components
+    assert ".nav-dropdown-panel::before" in css
+    assert "top: -0.5rem" in css
+
+
 def test_login_uses_native_form_and_preserves_safe_next():
     template = _read(TEMPLATES / "login.html")
     script = _read(JS / "pages/login.js")
@@ -89,12 +102,12 @@ def test_chat_failure_sse_and_reading_contract():
 def test_review_limits_race_recovery_and_evidence_contract():
     template = _read(TEMPLATES / "library_review.html")
     script = _read(JS / "pages/library_review.js")
-    assert "全选（至多 50）" in template and "清空" in template
+    assert "全选（至多 10）" in template and "清空" in template
     assert "复制" in template and "打印" in template
     assert "q.document_id && q.chunk_id" in template
     assert "'/documents/' + q.document_id + '/source?from='" in template
-    assert "this.selectedChapters.length >= 50" in script
-    assert "this.chapters.slice(0, 50)" in script
+    assert "this.selectedChapters.length >= 10" in script
+    assert "this.chapters.slice(0, 10)" in script
     assert "request !== this.outlineRequest" in script
     assert "request !== this.quizRequest" in script
     assert "request !== this.chapterRequest" in script
@@ -145,7 +158,7 @@ def test_chat_review_and_source_render_learning_controls():
     with http_client(user=USER) as client:
         resp = client.get("/library/review")
     assert resp.status_code == 200
-    assert "全选（至多 50）" in resp.text
+    assert "全选（至多 10）" in resp.text
     assert "q.document_id && q.chunk_id" in resp.text
 
     doc = make_doc(11, owner_id=1)

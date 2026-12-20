@@ -1,5 +1,5 @@
 /* 知屿 KnowIsle v1.5 复习工具：
- * - 课程与至多 50 章节范围控制、请求序号竞态保护、失败恢复；
+ * - 课程与至多 10 章节范围控制、请求序号竞态保护、失败恢复；
  * - 复习大纲（KaTeX + 代码块复制 + 洁净打印）；
  * - 交互式考点自测（单选实时判分、正误反馈、实时得分与正确率进度条、重做、原文回链）。
  */
@@ -121,8 +121,8 @@
         if (i >= 0) {
           this.selectedChapters.splice(i, 1);
           this.selectionError = '';
-        } else if (this.selectedChapters.length >= 50) {
-          this.selectionError = '最多选择 50 个章节，请先取消部分选择';
+        } else if (this.selectedChapters.length >= 10) {
+          this.selectionError = '最多选择 10 个章节，请先取消部分选择';
         } else {
           this.selectedChapters.push(id);
           this.selectionError = '';
@@ -130,8 +130,8 @@
       },
 
       selectAll() {
-        this.selectedChapters = this.chapters.slice(0, 50).map((ch) => ch.id);
-        this.selectionError = this.chapters.length > 50 ? '章节超过 50 个，已选择前 50 个' : '';
+        this.selectedChapters = this.chapters.slice(0, 10).map((ch) => ch.id);
+        this.selectionError = this.chapters.length > 10 ? '章节超过 10 个，已选择前 10 个' : '';
       },
 
       clearChapters() {
@@ -295,8 +295,8 @@
       async generateOutline() {
         var courseId = this.courseId();
         if (!courseId || this.outlineState === 'loading') return;
-        if (this.selectedChapters.length > 50) {
-          this.outlineError = '最多选择 50 个章节';
+        if (this.selectedChapters.length > 10) {
+          this.outlineError = '最多选择 10 个章节';
           this.outlineState = 'error';
           return;
         }

@@ -82,6 +82,8 @@
       'chapterFormFor = chapterFormFor === ' + c.id + ' ? null : ' + c.id + '; chapterTitle = \'\'');
     card.querySelector('[data-slot="upload-toggle"]').setAttribute('data-upload-course', c.id);
     card.querySelector('[data-slot="upload-toggle"]').setAttribute('x-on:click', 'openUpload(' + c.id + ')');
+    card.querySelector('[data-slot="course-delete"]').setAttribute('x-on:click',
+      'askDeleteCourse(' + c.id + ', ' + JSON.stringify(c.name) + ', 0)');
     card.querySelector('[data-slot="chapter-list"]').id = 'chapter-list-' + c.id;
     const chapterForm = card.querySelector('[data-slot="chapter-form"]');
     chapterForm.setAttribute('x-show', 'chapterFormFor === ' + c.id);
@@ -105,6 +107,8 @@
     pendingTemplate.setAttribute('x-for', 'd in (pending[' + c.id + '] || [])');
     pendingTemplate.content.querySelector('[data-slot="reupload"]').setAttribute(
       'x-on:click', 'prepareReupload(' + c.id + ', d.id)');
+    pendingTemplate.content.querySelector('[data-slot="pending-delete"]').setAttribute(
+      'x-on:click', 'askDeleteDocument(d.id, d.file_name, ' + c.id + ')');
     grid.appendChild(card);
     if (window.ZY.motion) ZY.motion.enter(card);
   }
@@ -410,6 +414,115 @@
             data.precheck_queued === false ? 'error' : 'success');
         } catch (e) { this.submitError = e.message; }
         finally { this.loading = false; ZY.setBusy(this, false); }
+      },
+
+      askDeleteDocument(docId, fileName, courseId) {
+        this.$dispatch('zy-ask', {
+          title: '删除资料',
+          message: '确认删除资料「' + fileName + '」？解析切块与 AI 索引会一并清除，无法恢复；已上架公共库的副本会保留。',
+          confirmText: '删除',
+          danger: true,
+          onConfirm: () => this.deleteDocument(docId, courseId),
+        });
+      },
+      askDeleteCourse(courseId, courseName, docCount) {
+        const detail = docCount > 0
+          ? '课程内 ' + docCount + ' 份资料、章节与解析索引会一并删除，无法恢复；已上架公共库的资料会保留公共库副本。'
+          : '课程、章节与解析索引会一并删除，无法恢复。';
+        this.$dispatch('zy-ask', {
+          title: '删除课程',
+          message: '确认删除课程「' + courseName + '」？' + detail,
+          confirmText: '删除课程',
+          danger: true,
+          onConfirm: () => this.deleteCourse(courseId),
+        });
+      },
+      askDeleteSemester(semesterId, semesterName) {
+        this.$dispatch('zy-ask', {
+          title: '删除学期',
+          message: '确认删除学期「' + semesterName + '」？学期内课程不会被删除，将变为未分组课程。',
+          confirmText: '删除学期',
+          danger: true,
+          onConfirm: () => this.deleteSemester(semesterId),
+        });
+      },
+      askClearLibrary() {
+        this.$dispatch('zy-ask', {
+          title: '清空个人知识库',
+          message: '确认删除你的整个个人知识库？全部学期、课程、资料及其章节、切块、向量索引和问答记录都会被永久删除，无法恢复。公共课程空间与已上架公共库的副本不受影响；仍在审核中的投稿会被撤回。',
+          confirmText: '全部删除',
+          danger: true,
+          onConfirm: () => this.clearLibrary(),
+        });
+      },
+      refreshAfterDelete() {
+        // 删除后刷新页面，重新同步统计卡、空态与学期课程数。
+        setTimeout(() => {
+          if (typeof window !== 'undefined' && window.location && typeof window.location.reload === 'function') {
+            window.location.reload();
+          }
+        }, 300);
+      },
+      async deleteDocument(docId) {
+        this.loading = true;
+        this.error = '';
+        try {
+          await ZY.api.del('/api/documents/' + docId);
+          if (this.pollers[docId]) { clearTimeout(this.pollers[docId]); delete this.pollers[docId]; }
+          delete this.docStates[docId];
+          this.removePending(docId);
+          const row = document.getElementById('document-' + docId);
+          if (row) row.remove();
+          ZY.toast('资料已删除', 'success');
+          this.refreshAfterDelete();
+        } catch (e) {
+          this.error = e.message;
+          ZY.toast(e.message, 'error');
+        } finally {
+          this.loading = false;
+        }
+      },
+      async deleteCourse(courseId) {
+        this.loading = true;
+        this.error = '';
+        try {
+          await ZY.api.del('/api/library/courses/' + courseId);
+          ZY.toast('课程已删除', 'success');
+          this.refreshAfterDelete();
+        } catch (e) {
+          this.error = e.message;
+          ZY.toast(e.message, 'error');
+        } finally {
+          this.loading = false;
+        }
+      },
+      async deleteSemester(semesterId) {
+        this.loading = true;
+        this.error = '';
+        try {
+          await ZY.api.del('/api/library/semesters/' + semesterId);
+          ZY.toast('学期已删除，课程已移至未分组', 'success');
+          this.refreshAfterDelete();
+        } catch (e) {
+          this.error = e.message;
+          ZY.toast(e.message, 'error');
+        } finally {
+          this.loading = false;
+        }
+      },
+      async clearLibrary() {
+        this.loading = true;
+        this.error = '';
+        try {
+          await ZY.api.del('/api/library');
+          ZY.toast('个人知识库已清空', 'success');
+          this.refreshAfterDelete();
+        } catch (e) {
+          this.error = e.message;
+          ZY.toast(e.message, 'error');
+        } finally {
+          this.loading = false;
+        }
       },
 
       async createSemester() {

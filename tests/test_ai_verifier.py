@@ -137,7 +137,9 @@ def _patch_parse_pipeline(monkeypatch, session):
     """解析流水线全部外部边界换成内存替身（同 test_workers.py 模式）。"""
     monkeypatch.setattr(parse_worker, "SessionLocal", session_local(session))
     monkeypatch.setattr(parse_worker, "object_store", FakeObjectStore({"k/5": b"pdf-bytes"}))
-    monkeypatch.setattr(parse_worker, "parse_by_file_type", lambda _ft, _data: _blocks())
+    monkeypatch.setattr(
+        parse_worker, "parse_by_file_type", lambda _ft, _data, _file_name=None: _blocks()
+    )
     monkeypatch.setattr(parse_worker, "tree_builder",
                         SimpleNamespace(build_tree=async_value([10, 10, 11, 11])))
     monkeypatch.setattr(

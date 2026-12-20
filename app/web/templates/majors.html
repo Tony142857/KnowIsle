@@ -5,10 +5,14 @@
 {% from "_icons.html" import icon %}
 {% from "_illustrations.html" import illo %}
 {% from "_page_header.html" import page_header %}
-{{ page_header('课程空间',
-                subtitle=(college_name or '知屿') ~ ' · 选择专业，浏览课程资料与讨论',
-                icon='graduation-cap',
-                eyebrow='') }}
+{% call page_header('课程空间',
+                    subtitle=(college_name or '知屿') ~ ' · 选择专业，浏览课程资料与讨论',
+                    icon='graduation-cap',
+                    eyebrow='') %}
+  {% if user and user.role == 'admin' %}
+  <a href="/admin?tab=space#major-manager" class="btn btn-secondary btn-sm">管理专业</a>
+  {% endif %}
+{% endcall %}
 
 {% if majors %}
 <div x-data="majorFilter()">
