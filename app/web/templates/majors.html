@@ -6,9 +6,9 @@
 {% from "_illustrations.html" import illo %}
 {% from "_page_header.html" import page_header %}
 {{ page_header('课程空间',
-                subtitle=(college_name or '本站') ~ ' · 按专业组织课程知识岛屿：资料库 + AI 问答 + 讨论 + 贡献榜',
+                subtitle=(college_name or '知屿') ~ ' · 选择专业，浏览课程资料与讨论',
                 icon='graduation-cap',
-                eyebrow='知识群岛导航') }}
+                eyebrow='') }}
 
 {% if majors %}
 <div x-data="majorFilter()">

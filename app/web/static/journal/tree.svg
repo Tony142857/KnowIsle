@@ -1,0 +1,15 @@
+<svg aria-hidden="true" viewBox="0 0 80 80" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g stroke="#285749" stroke-width="2.8">
+<path d="m13 58 10-25 16-15 19 15 10 25m-45-25 16 25 19-25"/>
+<circle cx="39" cy="16" r="9" fill="#348774"/>
+<g fill="#faf7d4">
+<circle cx="22" cy="35" r="7"/>
+<circle cx="58" cy="35" r="7"/>
+</g>
+<g fill="#82c1a6">
+<circle cx="12" cy="60" r="7"/>
+<circle cx="40" cy="60" r="7"/>
+<circle cx="68" cy="60" r="7"/>
+</g>
+</g>
+</svg>

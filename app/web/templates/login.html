@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% set login_page = true %}
 {% block title %}登录 · 知屿 KnowIsle{% endblock %}
 {% from "_brand.html" import brand_mark %}
 {% from "_icons.html" import icon %}
@@ -7,71 +8,19 @@
 <script src="/static/js/pages/login.js"></script>
 {% endblock %}
 {% block content %}
-<div id="login-stage" class="mx-auto max-w-5xl py-4 md:py-10" x-data="loginForm()">
-  <div class="glass-card grid overflow-hidden rounded-3xl shadow-lift md:grid-cols-12">
-
-    {# ===== 桌面端左 5 栏：同源极光玻璃叙事屏（零贴黑补丁与粗糙折线图） ===== #}
-    <div class="login-aurora-aside hidden flex-col justify-between p-8 lg:p-10 md:col-span-5 md:flex">
-      <div class="relative z-10">
-        <div class="flex items-center gap-3">
-          {{ brand_mark('h-11 w-11 shrink-0') }}
-          <div>
-            <p class="font-display text-base font-bold tracking-tight text-primary">知屿 KnowIsle</p>
-            <p class="text-[11px] font-semibold uppercase tracking-[0.18em] text-brand">KNOWLEDGE ISLANDS</p>
-          </div>
-        </div>
-
-        <h2 data-hero-stagger class="font-display mt-7 text-2xl font-extrabold leading-snug text-primary">
-          每门课程是一座知识岛屿
-        </h2>
-        <p data-hero-stagger class="mt-2.5 text-sm leading-relaxed text-secondary">
-          学生社区驱动的结构化 RAG-AI 学习引擎，让课件讲义、推导笔记与前辈经验自然连通。
-        </p>
-
-        <ul class="mt-7 space-y-3 text-xs">
-          {% for name, title, description in [
-            ('list', '结构化章节解析', '上传资料自动切分章节大纲，沉淀为可检索知识切片。'),
-            ('link', '行内引用原文溯源', 'AI 回答标注 [1][2] 出处，点击直达对应讲义原文位置。'),
-            ('award', '社区协同共创', '投稿与优质解答积累成长值，共享高评分课程岛屿。'),
-          ] %}
-          <li data-hero-stagger class="login-glass-feature flex items-start gap-3">
-            <span class="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-brand-border bg-brand-soft text-brand">
-              {{ icon(name, 'h-4 w-4') }}
-            </span>
-            <div>
-              <p class="font-semibold text-primary">{{ title }}</p>
-              <p class="mt-0.5 leading-relaxed text-muted">{{ description }}</p>
-            </div>
-          </li>
-          {% endfor %}
-        </ul>
+<div id="login-stage" class="login-sheet" x-data="loginForm()">
+    <section class="journal-welcome">
+      <span class="journal-label">{{ icon('book-open','w-5 h-5') }}学习手册</span>
+      <div>
+        <h2>知屿智能课程社区</h2>
+        <p>每门课程是一座知识岛屿</p>
       </div>
-
-      <p class="relative z-10 mt-8 text-[11px] text-muted">
-        仅限校内学号与校园邮箱验证通行 · 安全会话自动托管
-      </p>
-    </div>
-
-    {# ===== 移动端紧凑品牌头条（<md 时左栏隐藏的语义替代） ===== #}
-    <div class="border-b border-default bg-brand-soft px-5 py-4 md:hidden">
-      <div class="flex items-center gap-3">
-        {{ brand_mark('h-9 w-9 shrink-0') }}
-        <div>
-          <p class="font-display text-xs font-bold tracking-wider text-brand">知屿 KnowIsle</p>
-          <p class="mt-0.5 text-sm font-semibold text-primary">每门课程是一座知识岛屿</p>
-        </div>
-      </div>
-    </div>
-
-    {# ===== 右 7 栏：双主题三步登录玻璃表单区 ===== #}
-    <div class="p-6 sm:p-8 lg:p-10 md:col-span-7">
-      <div class="text-center md:text-left">
-        <span class="badge badge-brand">校园统一认证通道</span>
-        <h1 class="font-display mt-3 text-title text-primary">登录知屿</h1>
-        {% if college_name %}
-        <p class="mt-1 text-xs font-medium text-secondary">{{ college_name }}</p>
-        {% endif %}
-        <p class="mt-1 text-xs text-muted">登录即认证 · 不对校外开放注册（§3.1 邮箱降级通道）</p>
+      <img src="/static/journal/books.svg" alt="">
+    </section>
+    <div class="journal-signin">
+      <div>
+        <h1>登录知屿</h1>
+        <p>{{ college_name ~ ' · ' if college_name else '' }}使用学号和校园邮箱验证身份</p>
       </div>
 
       {# 三步进度指示线 #}
@@ -178,6 +127,5 @@
                 class="btn btn-ghost btn-sm mt-2.5 w-full">重新填写学号 / 邮箱</button>
       </form>
     </div>
-  </div>
 </div>
 {% endblock %}

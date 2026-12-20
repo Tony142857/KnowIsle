@@ -15,7 +15,7 @@ window.ZY = window.ZY || {};
     info: 'M12 8h.01M12 12v4',
   };
 
-  /* 双主题持久化控制：与 theme-init.js 共用 localStorage['zhiyu:theme'] */
+  /* 快捷切换和命令面板共用当前用户的手册偏好。 */
   window.ZY.theme = {
     get: function () {
       return document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
@@ -30,7 +30,11 @@ window.ZY = window.ZY || {};
         }, 220);
       }
       document.documentElement.dataset.theme = theme;
-      try { localStorage.setItem('zhiyu:theme', theme); } catch (e) { /* 忽略不可写存储 */ }
+      if (window.ZYJournal) {
+        window.ZYJournal.save({ ...window.ZYJournal.read(), mode: theme });
+      } else {
+        try { localStorage.setItem('zhiyu:theme', theme); } catch (e) { /* 忽略不可写存储 */ }
+      }
       window.dispatchEvent(new CustomEvent('zy:theme-change', {detail: {theme: theme}}));
       return theme;
     },

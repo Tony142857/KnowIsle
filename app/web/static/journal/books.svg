@@ -1,0 +1,29 @@
+<svg aria-hidden="true" viewBox="0 0 370 224" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g stroke="#26261f" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round">
+<ellipse cx="194" cy="194" rx="142" ry="12" fill="#302c1e" stroke="none" opacity=".14"/>
+<path d="M64 165 226 139 283 170 132 201 64 175Z" fill="#ac91db"/>
+<path d="M64 165 132 192 283 161 283 175 132 205 64 179Z" fill="#9879d2"/>
+<path d="m132 192 151-31v14l-151 30Z" fill="#fff9e5"/>
+<path d="M64 165 211 138 283 161 132 192Z" fill="#af95e8"/>
+<path d="M88 135 218 114 266 139 266 158 139 181 88 159Z" fill="#fdf9e6"/>
+<path d="M88 135 140 157 266 139V158L139 181 88 159Z" fill="#fff5da"/>
+<path d="M139 158 266 138V157L139 181Z" fill="#30342f"/>
+<path d="m91 144 37 15m-32-6 33 12M147 164l43-7m9-2 11-2" stroke="#b9a987" stroke-width="1.3"/>
+<path d="M72 112 Q102 99 139 106L176 123Q208 87 279 104L276 129Q211 121 176 153L73 128Z" fill="#a1cbae"/>
+<path d="M72 107Q121 92 176 125Q211 86 280 99L276 124Q214 114 176 148Q122 119 72 123Z" fill="#fffbe9"/>
+<path d="M176 142Q139 105 84 114L96 47Q159 55 176 114Q198 57 262 48L274 114Q216 100 176 142Z" fill="#fffdf3"/>
+<path d="M176 114V142M111 67Q139 74 153 94M108 77Q134 83 149 101M106 87Q128 91 141 102M242 69Q222 75 211 89M246 78Q223 85 210 98M250 88Q225 94 218 101" stroke-width="1.6"/>
+<path d="M176 116Q204 85 215 33Q182 52 176 116Z" fill="#faf2d0"/>
+<path d="M176 116Q165 53 132 30Q174 38 176 116Z" fill="#e5dfc1"/>
+<g transform="translate(95 39) rotate(28)">
+<rect x="-12" y="-10" width="18" height="91" rx="3" fill="#fa8354"/>
+<path d="M-12 81-3 103 6 81Z" fill="#fff5da"/>
+<path d="m-6 96 3 7 3-7Z" fill="#252928"/>
+<path d="M-12 4H6M-12 11H6M-4 11V80"/>
+</g>
+<path d="M286 119Q295 66 321 41M296 83Q263 72 273 44Q303 48 296 83M300 76Q299 34 332 27Q335 55 300 76M292 97Q326 59 348 73Q333 106 292 97" fill="#568968"/>
+<path d="m310 49 14-11m-21 53 27-11m-37-6-11-16"/>
+<path d="m311 135 4 12 12 4-12 4-4 12-4-12-12-4 12-4zM46 76l3 9 8 3-8 3-3 9-3-9-9-3 9-3z" fill="#fffdf5"/>
+<path d="M170 31V15m12 21 11-16m-37 13-8-12M41 135l-13 4m16 5-9 10" />
+</g>
+</svg>
