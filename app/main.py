@@ -1,6 +1,7 @@
 """知屿 KnowIsle 应用入口：中间件、路由注册（文档 §14）。"""
 
 import logging
+import mimetypes
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -45,6 +46,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 def create_app() -> FastAPI:
     settings = get_settings()
     app = FastAPI(title=f"{settings.site_name} KnowIsle", lifespan=lifespan)
+    # Python 精简镜像未必自带 woff2 映射；配合 nosniff 必须返回正确的字体 MIME。
+    mimetypes.add_type("font/woff2", ".woff2")
+    mimetypes.add_type("font/woff", ".woff")
 
     @app.middleware("http")
     async def revalidate_assets_and_pages(request: Request, call_next):

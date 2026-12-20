@@ -23,7 +23,7 @@
       <a class="journal-action" href="/courses/{{ pick.id }}">进入课程 {{ icon('arrow-right','w-5 h-5') }}</a>
     {% else %}
       <h2>每门课程是一座知识岛屿</h2>
-      <p>整理课件，向同学提问，带着原文出处复习。</p>
+      <p class="journal-motto">整理课件，向同学提问，带着原文出处复习。</p>
       <a class="journal-action" href="{{ '/library' if user else '/login' }}">
         {{ '进入个人知识库' if user else '登录，开始学习' }}{{ icon('arrow-right','w-5 h-5') }}
       </a>

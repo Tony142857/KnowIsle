@@ -17,7 +17,9 @@
 .md-body h5,
 .md-body h6 {
   margin: 1.15em 0 0.5em;
+  font-family: var(--font-family-display);
   font-weight: 700;
+  letter-spacing: 0.012em;
   color: var(--text-primary);
   line-height: 1.4;
 }
@@ -60,6 +62,9 @@
   border-radius: 0 0.5rem 0.5rem 0;
   background: var(--surface-inset);
   color: var(--text-secondary);
+  font-family: var(--font-family-display);
+  font-size: 1.02em;
+  line-height: 1.82;
 }
 
 .md-body code {

@@ -18,10 +18,11 @@ body {
     radial-gradient(44rem 30rem at 48% 100%, var(--aura-tertiary), transparent 70%);
   background-attachment: fixed;
   color: var(--text-primary);
-  font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "PingFang SC",
-    "HarmonyOS Sans SC", "MiSans", "Microsoft YaHei UI", "Noto Sans CJK SC", sans-serif;
+  font-family: var(--font-family-sans);
   font-size: 0.9375rem;
   line-height: 1.75;
+  font-kerning: normal;
+  font-optical-sizing: auto;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
 }
@@ -32,8 +33,9 @@ h2,
 .text-display-hero,
 .text-title,
 .text-section-title {
-  font-family: "Outfit", "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "PingFang SC",
-    "HarmonyOS Sans SC", "Microsoft YaHei UI", "Noto Sans CJK SC", sans-serif;
+  font-family: var(--font-family-display);
+  font-kerning: normal;
+  font-optical-sizing: auto;
 }
 
 html.theme-transition *,
@@ -81,7 +83,7 @@ svg {
 code,
 pre,
 .font-mono {
-  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-family: var(--font-family-mono);
   overflow-wrap: anywhere;
 }
 

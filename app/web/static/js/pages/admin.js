@@ -7,6 +7,8 @@
 (function () {
   'use strict';
 
+  const CHART_FONT = 'Manrope, "Noto Sans SC", sans-serif';
+
   // ECharts 只在运营看板首次打开时加载（约 1MB），不在后台首屏阻塞其他 Tab。
   let echartsLoading = null;
   function ensureEcharts() {
@@ -488,8 +490,8 @@
     echarts.registerTheme('knowisle-light', {
       color: ['#057a55', '#10b981', '#c27803'],
       backgroundColor: 'transparent',
-      textStyle: {color: '#364d5a'},
-      legend: {textStyle: {color: '#364d5a'}},
+      textStyle: {fontFamily: CHART_FONT, color: '#364d5a'},
+      legend: {textStyle: {fontFamily: CHART_FONT, color: '#364d5a'}},
       categoryAxis: {
         axisLine: {lineStyle: {color: '#d6e2dc'}},
         axisLabel: {color: '#526a75'},
@@ -504,15 +506,15 @@
         backgroundColor: 'rgba(255, 255, 255, 0.90)',
         borderColor: 'rgba(15, 36, 48, 0.12)',
         borderWidth: 1,
-        textStyle: {color: '#0f2430', fontSize: 12},
+        textStyle: {fontFamily: CHART_FONT, color: '#0f2430', fontSize: 12},
         extraCssText: 'backdrop-filter: blur(12px); border-radius: 12px; box-shadow: 0 12px 28px -8px rgba(15, 36, 48, 0.18);',
       },
     });
     echarts.registerTheme('knowisle-dark', {
       color: ['#34d399', '#38bdf8', '#f5b74f'],
       backgroundColor: 'transparent',
-      textStyle: {color: '#b4cad6'},
-      legend: {textStyle: {color: '#b4cad6'}},
+      textStyle: {fontFamily: CHART_FONT, color: '#b4cad6'},
+      legend: {textStyle: {fontFamily: CHART_FONT, color: '#b4cad6'}},
       categoryAxis: {
         axisLine: {lineStyle: {color: 'rgba(148,194,182,0.22)'}},
         axisLabel: {color: '#84a2b0'},
@@ -527,7 +529,7 @@
         backgroundColor: 'rgba(13, 30, 38, 0.88)',
         borderColor: 'rgba(148, 194, 182, 0.24)',
         borderWidth: 1,
-        textStyle: {color: '#f1f5f9', fontSize: 12},
+        textStyle: {fontFamily: CHART_FONT, color: '#f1f5f9', fontSize: 12},
         extraCssText: 'backdrop-filter: blur(12px); border-radius: 12px; box-shadow: 0 12px 28px -8px rgba(2, 12, 16, 0.45);',
       },
     });

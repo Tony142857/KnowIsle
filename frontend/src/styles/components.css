@@ -1013,7 +1013,7 @@
   border-radius: 0.875rem;
   border: 1px solid var(--border-default);
   background: var(--surface-inset);
-  font-family: Georgia, "Times New Roman", serif;
+  font-family: var(--font-family-display);
   color: var(--text-primary);
   font-size: 0.95rem;
   overflow-x: auto;

@@ -1,4 +1,14 @@
 /* 知屿 KnowIsle v6 设计令牌：晨屿·柔光玻璃（light 默认） × 夜屿·深海极光玻璃（dark） */
+:root {
+  /* 2026-12 字体角色：文楷题签大标题 × 宋体分节标题 × 现代无衬线正文 × 等宽代码。 */
+  --font-family-cover: "Fraunces", "KnowIsle WenKai", "LXGW WenKai", "KaiTi", "STKaiti", serif;
+  --font-family-display: "Fraunces", "Noto Serif SC", "Songti SC", "STSong", "SimSun", serif;
+  --font-family-sans: "Manrope", "Noto Sans SC", "PingFang SC", "Microsoft YaHei UI",
+    "Noto Sans CJK SC", sans-serif;
+  --font-family-accent: "KnowIsle WenKai", "LXGW WenKai", "KaiTi", "STKaiti", serif;
+  --font-family-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
 :root,
 html[data-theme="light"] {
   color-scheme: light;

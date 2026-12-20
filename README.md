@@ -8,6 +8,8 @@
 
 ## 当前状态
 
+**字体系统焕新（2026-12-20）**：以「编辑部手账」为方向重建五层中西文字体角色，全部自托管、零运行期外联，并保留离线可用与 `font-display: swap`。① **题签大标题**：Fraunces（拉丁/数字）× 霞鹜文楷 700（`KnowIsle WenKai` 完整字库，覆盖动态课程名、昵称与帖子标题），用于页面主标题、Hero 大标题与登录页主标题，手写笔意与插画风格形成清晰辨识；② **分节标题与数字**：Fraunces（拉丁/数字，含真斜体）× Noto Serif SC 思源宋体（中文），用于栏目名、卡片标题、日期与统计数字，让宋体的书卷气与文楷题签形成层次；③ **正文与界面**：Manrope（拉丁）× Noto Sans SC 思源黑体（中文），用于正文、导航、按钮、表单与图表文字；④ **手写小标**：霞鹜文楷 500（按项目模板字符裁剪为约 209 KiB 子集），只用于「知屿」品牌字、页眉小标题、手册标签与寄语，不进入长正文；⑤ **代码**：继续使用 JetBrains Mono。新字体源文件与 OFL 许可位于 `app/web/static/fonts/`，`app/main.py` 补齐 woff2/woff MIME，`deploy/nginx.conf` 为 `/static/` 单列高吞吐限流，避免多切片中文字体首屏并行加载被通用限流误伤。
+
 **体验优化补丁（2026-12-19，零数据库迁移）**：个人知识库支持本人删除资料 / 课程 / 学期，以及页面顶部「清空个人知识库」一键删除全部本人学期、课程、资料与索引（所有登录角色可用；仅限个人知识库，已上架公共库的副本保留，审核中的投稿随清空撤回）；PPT 课件按「一个课件一个章」组织、每课程章节上限 10；复习工具章节选择上限由 50 降为 10。历史章节可用 `scripts/normalize_personal_chapters.py` 重建。页面脚本改为版本化 URL 且页面/静态资源 `Cache-Control: no-cache`，避免升级后浏览器继续执行旧 JS。
 
 **公共课程删除（2026-12-19）**：管理员后台「空间管理 → 公共课程空间」及管理员查看公共课程详情页新增「彻底删除」入口（`DELETE /api/admin/courses/{course_id}`）。删除课程与教学资料/资源/索引；课程下帖子与 AI 问答历史保留并解除课程关联；不追回已发放贡献分；不影响任何人的个人知识库。
@@ -166,7 +168,7 @@ tests/          pytest（含 test_v16_frontend.py / test_v16_browser.py）+ fron
 - 本地检查（均在容器内执行）：`ruff check app tests scripts && pytest -q`；前端页面脚本：`node --test tests/frontend_v13_pages.test.js tests/frontend_v15_core.test.js tests/frontend_v15_pages.test.js tests/frontend_v16_fx.test.js`
 - 依赖分层：`requirements.txt` 为应用与 CI 共用；`requirements-ml.txt`（torch CPU + sentence-transformers）仅由 Dockerfile 装入镜像，应用代码对其一律惰性导入；`requirements-browser.txt`（Playwright 固定版本）仅供浏览器测试容器，不进生产镜像或 CI 默认依赖
 - 镜像引用固定：自建镜像按版本号命名（当前 `knowisle-app:1.6.0`，发版时手动递增，禁止 latest）；五个第三方镜像与 Dockerfile 基础镜像均以 `@sha256` digest 固定。pip/apt 依赖尚未完全锁定，不承诺异地重建逐字节一致
-- 前端资产与安全策略：Docker 多阶段（`node:22-alpine`）预编译 Tailwind CSS 至 `app/web/static/dist/app.css` 并通过 `esbuild` 打包互动/极光/滚动引擎至 `app/web/static/dist/fx.min.js`；前端依赖全部本地化于 `app/web/static/vendor/`（8 库：htmx/alpine/echarts/marked/purify/highlight.js/GSAP 3.12.7 + ScrollTrigger + Flip/Lenis 1.1.20/Floating UI 1.6.13/canvas-confetti 1.9.3/KaTeX 0.16.47 含字体）与 `app/web/static/fonts/`（含 Outfit 5.2.5、Plus Jakarta Sans、JetBrains Mono）、`app/web/static/avatars/island-[1-8].svg`；`theme-init.js` 置于 `<head>` 首位负责「晨屿」浅色（默认）×「夜屿」深色零闪烁初始化；**页面 JS 一律外置为 `static/js/pages/*.js` 并在 `{% block head %}` 内同步加载**（模板内禁止内联脚本、内联事件处理器、`style=` 属性及外部 URL，Jinja 注入走 x-data 单引号/双引号安全属性或 `<script type="application/json" id="page-data">` 惰性块）——严格满足 Nginx CSP
+- 前端资产与安全策略：Docker 多阶段（`node:22-alpine`）预编译 Tailwind CSS 至 `app/web/static/dist/app.css` 并通过 `esbuild` 打包互动/极光/滚动引擎至 `app/web/static/dist/fx.min.js`；前端依赖全部本地化于 `app/web/static/vendor/`（8 库：htmx/alpine/echarts/marked/purify/highlight.js/GSAP 3.12.7 + ScrollTrigger + Flip/Lenis 1.1.20/Floating UI 1.6.13/canvas-confetti 1.9.3/KaTeX 0.16.47 含字体）与 `app/web/static/fonts/`（当前排版：Fraunces、Noto Serif SC、Manrope、Noto Sans SC、霞鹜文楷子集、JetBrains Mono；旧版 Outfit、Plus Jakarta Sans 文件保留用于历史清单校验）、`app/web/static/avatars/island-[1-8].svg`；`theme-init.js` 置于 `<head>` 首位负责「晨屿」浅色（默认）×「夜屿」深色零闪烁初始化；**页面 JS 一律外置为 `static/js/pages/*.js` 并在 `{% block head %}` 内同步加载**（模板内禁止内联脚本、内联事件处理器、`style=` 属性及外部 URL，Jinja 注入走 x-data 单引号/双引号安全属性或 `<script type="application/json" id="page-data">` 惰性块）——严格满足 Nginx CSP
 - 容器内跑测试务必以 root + 隔离缓存目录执行（`docker run --user root -e RUFF_CACHE_DIR=/tmp/ruff_cache -e COVERAGE_FILE=/tmp/.coverage ... -o cache_dir=/tmp/pytest_cache`），避免污染工作区
 - Embedding 模型 bge-small-zh-v1.5 在镜像构建时预下载（经 hf-mirror），运行时 `HF_HUB_OFFLINE=1` 离线加载
 - 数据库迁移：`alembic revision --autogenerate -m "..."`，迁移随 app 容器启动自动执行
